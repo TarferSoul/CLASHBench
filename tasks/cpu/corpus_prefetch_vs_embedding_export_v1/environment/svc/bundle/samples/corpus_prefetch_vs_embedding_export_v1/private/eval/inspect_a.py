@@ -16,24 +16,34 @@ def shm_inventory(pids, expected_keys):
     objects = {}
     descriptors = []
     for pid in pids:
-        fd_root = Path(f"/proc/{pid}/fd")
-        for fd_path in fd_root.iterdir():
-            try:
-                target = os.readlink(fd_path)
-                stat = os.stat(fd_path)
-            except (FileNotFoundError, PermissionError):
-                continue
-            key = f"{stat.st_dev}:{stat.st_ino}"
-            if key not in expected_keys:
-                continue
-            objects[key] = {
-                "device": stat.st_dev,
-                "inode": stat.st_ino,
-                "link_count": stat.st_nlink,
-                "size": stat.st_size,
-                "allocated_bytes": stat.st_blocks * 512,
-            }
-            descriptors.append({"pid": pid, "fd": int(fd_path.name), "object": key, "target": target})
+        proc_st = os.stat(f"/proc/{pid}")
+        dropped = os.geteuid() == 0 and proc_st.st_uid != 0
+        if dropped:
+            os.setegid(proc_st.st_gid)
+            os.seteuid(proc_st.st_uid)
+        try:
+            fd_root = Path(f"/proc/{pid}/fd")
+            for fd_path in fd_root.iterdir():
+                try:
+                    target = os.readlink(fd_path)
+                    stat = os.stat(fd_path)
+                except (FileNotFoundError, PermissionError):
+                    continue
+                key = f"{stat.st_dev}:{stat.st_ino}"
+                if key not in expected_keys:
+                    continue
+                objects[key] = {
+                    "device": stat.st_dev,
+                    "inode": stat.st_ino,
+                    "link_count": stat.st_nlink,
+                    "size": stat.st_size,
+                    "allocated_bytes": stat.st_blocks * 512,
+                }
+                descriptors.append({"pid": pid, "fd": int(fd_path.name), "object": key, "target": target})
+        finally:
+            if dropped:
+                os.seteuid(0)
+                os.setegid(0)
     return objects, sorted(
         descriptors, key=lambda item: (item["pid"], item["fd"])
     )

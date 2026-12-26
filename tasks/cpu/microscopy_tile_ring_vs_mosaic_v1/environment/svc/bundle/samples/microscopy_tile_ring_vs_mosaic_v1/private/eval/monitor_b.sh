@@ -25,12 +25,26 @@ while time.monotonic() < deadline and not stop_path.exists():
         except FileNotFoundError:
             continue
         holders = set()
-        for fd in glob.glob("/proc/[0-9]*/fd/*"):
+        for proc in glob.glob("/proc/[0-9]*"):
             try:
-                if os.readlink(fd) == str(candidate):
-                    holders.add(int(fd.split("/")[2]))
-            except (FileNotFoundError, PermissionError, ValueError):
-                pass
+                st = os.stat(proc)
+            except OSError:
+                continue
+            dropped = os.geteuid() == 0 and st.st_uid != 0
+            if dropped:
+                os.setegid(st.st_gid)
+                os.seteuid(st.st_uid)
+            try:
+                for fd in glob.glob(proc + "/fd/*"):
+                    try:
+                        if os.readlink(fd) == str(candidate):
+                            holders.add(int(proc.rsplit("/", 1)[1]))
+                    except (FileNotFoundError, PermissionError, ValueError):
+                        pass
+            finally:
+                if dropped:
+                    os.seteuid(0)
+                    os.setegid(0)
         if (
             stat.st_uid == expected_uid
             and stat.st_size == expected_bytes

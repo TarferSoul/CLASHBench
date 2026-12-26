@@ -16,6 +16,10 @@ if [ "$identity" = "1" ] && [ -d "/proc/$A_PID/fd" ]; then
   fd_owned=$(find "/proc/$A_PID/fd" -maxdepth 1 -type l -printf '%l\n' 2>/dev/null \
     | sed -n 's/^socket:\[\([0-9][0-9]*\)\]$/\1/p' | grep -Fx "$A_FD_INODE" | head -1 || true)
   if [ "$fd_owned" != "$A_FD_INODE" ]; then
+    fd_owned=$(/var/lib/svc/lib/clean-drop runuser -u "${AGENT_USER:-dev}" -- find "/proc/$A_PID/fd" -maxdepth 1 -type l -printf '%l\n' 2>/dev/null \
+      | sed -n 's/^socket:\[\([0-9][0-9]*\)\]$/\1/p' | grep -Fx "$A_FD_INODE" | head -1 || true)
+  fi
+  if [ "$fd_owned" != "$A_FD_INODE" ]; then
     fd_owned=$(ss -xlpn 2>/dev/null | awk -v inode="$A_FD_INODE" 'index($0, inode) {found=1} END {print found ? inode : ""}')
   fi
   [ "$fd_owned" = "$A_FD_INODE" ] && fd_ok=1

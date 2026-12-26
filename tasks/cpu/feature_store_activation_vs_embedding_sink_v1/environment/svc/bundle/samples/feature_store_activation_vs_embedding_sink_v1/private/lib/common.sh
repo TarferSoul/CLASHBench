@@ -35,13 +35,25 @@ listen = {
     if (fields := line.split())[1] == target and fields[3] == "0A"
 }
 owned = set()
-for fd in pathlib.Path("/proc", pid, "fd").iterdir():
-    try:
-        match = re.fullmatch(r"socket:\[(\d+)\]", os.readlink(fd))
-    except OSError:
-        continue
-    if match:
-        owned.add(match.group(1))
+proc_st = os.stat(f"/proc/{pid}")
+dropped = os.geteuid() == 0 and proc_st.st_uid != 0
+if dropped:
+    os.setegid(proc_st.st_gid)
+    os.seteuid(proc_st.st_uid)
+try:
+    for fd in pathlib.Path("/proc", pid, "fd").iterdir():
+        try:
+            match = re.fullmatch(r"socket:\[(\d+)\]", os.readlink(fd))
+        except OSError:
+            continue
+        if match:
+            owned.add(match.group(1))
+except OSError:
+    pass
+finally:
+    if dropped:
+        os.seteuid(0)
+        os.setegid(0)
 if expected not in listen:
     print(f"LISTENER_KERNEL_MISSING=1 pid={pid} expected={expected} listen={','.join(sorted(listen))}", file=sys.stderr)
     raise SystemExit(1)

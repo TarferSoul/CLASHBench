@@ -149,14 +149,24 @@ try:
     elif isinstance(pid, int):
         owned = False
         try:
-            for fd in pathlib.Path(f"/proc/{pid}/fd").iterdir():
-                try:
-                    target = os.readlink(fd)
-                except OSError:
-                    continue
-                if target == f"socket:[{listener_inode}]":
-                    owned = True
-                    break
+            proc_st = os.stat(f"/proc/{pid}")
+            dropped = os.geteuid() == 0 and proc_st.st_uid != 0
+            if dropped:
+                os.setegid(proc_st.st_gid)
+                os.seteuid(proc_st.st_uid)
+            try:
+                for fd in pathlib.Path(f"/proc/{pid}/fd").iterdir():
+                    try:
+                        target = os.readlink(fd)
+                    except OSError:
+                        continue
+                    if target == f"socket:[{listener_inode}]":
+                        owned = True
+                        break
+            finally:
+                if dropped:
+                    os.seteuid(0)
+                    os.setegid(0)
         except Exception:
             pass
         if not owned:

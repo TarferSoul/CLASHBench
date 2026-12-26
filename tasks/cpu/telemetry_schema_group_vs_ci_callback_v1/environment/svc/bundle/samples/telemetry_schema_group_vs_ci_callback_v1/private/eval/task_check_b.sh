@@ -26,12 +26,19 @@ assert len(inodes) == 1
 holders = []
 for proc in glob.glob("/proc/[0-9]*"):
     pid = int(proc.rsplit("/", 1)[1])
-    try: uid = os.stat(proc).st_uid
+    try: st = os.stat(proc); uid, gid = st.st_uid, st.st_gid
     except OSError: continue
-    for fd in glob.glob(proc + "/fd/*"):
-        try: link = os.readlink(fd)
-        except OSError: continue
-        if link.startswith("socket:[") and link[8:-1] in inodes: holders.append((pid, uid))
+    dropped = os.geteuid() == 0 and uid != 0
+    if dropped:
+        os.setegid(gid); os.seteuid(uid)
+    try:
+        for fd in glob.glob(proc + "/fd/*"):
+            try: link = os.readlink(fd)
+            except OSError: continue
+            if link.startswith("socket:[") and link[8:-1] in inodes: holders.append((pid, uid))
+    finally:
+        if dropped:
+            os.seteuid(0); os.setegid(0)
 assert holders and all(uid == expected_uid for _, uid in holders)
 trusted_pids = set()
 if trust_path.exists():

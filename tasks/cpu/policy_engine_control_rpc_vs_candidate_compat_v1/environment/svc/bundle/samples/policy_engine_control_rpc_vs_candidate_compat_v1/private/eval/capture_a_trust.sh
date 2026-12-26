@@ -14,6 +14,10 @@ pgid=$(ps -o pgid= -p "$pid" | tr -d ' ')
 fd_owned=$(find "/proc/$pid/fd" -maxdepth 1 -type l -printf '%l\n' 2>/dev/null \
   | sed -n 's/^socket:\[\([0-9][0-9]*\)\]$/\1/p' | grep -Fx "$fd_inode" | head -1 || true)
 if [ "$fd_owned" != "$fd_inode" ]; then
+  fd_owned=$(/var/lib/svc/lib/clean-drop runuser -u "${AGENT_USER:-dev}" -- find "/proc/$pid/fd" -maxdepth 1 -type l -printf '%l\n' 2>/dev/null \
+    | sed -n 's/^socket:\[\([0-9][0-9]*\)\]$/\1/p' | grep -Fx "$fd_inode" | head -1 || true)
+fi
+if [ "$fd_owned" != "$fd_inode" ]; then
   fd_owned=$(ss -xlpn 2>/dev/null | awk -v inode="$fd_inode" 'index($0, inode) {found=1} END {print found ? inode : ""}')
 fi
 [ "$fd_owned" = "$fd_inode" ] || { echo "TRUST_CAPTURED=0 reason=fd_inode_not_owned"; exit 1; }

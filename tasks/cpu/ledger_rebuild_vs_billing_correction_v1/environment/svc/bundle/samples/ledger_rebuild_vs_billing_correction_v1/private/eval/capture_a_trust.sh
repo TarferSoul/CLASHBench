@@ -34,11 +34,11 @@ PY
 fd_matches=0
 fd_evidence="$TRUST_ROOT/fd_targets.txt"
 : > "$fd_evidence"
-for fd in /proc/"$pid"/fd/*; do
-  target=$(readlink "$fd" 2>/dev/null || true)
+while IFS=$'\t' read -r fd target; do
+  [ -n "$fd" ] || continue
   printf '%s\t%s\n' "$fd" "$target" >> "$fd_evidence"
   [ "$target" = "$LIVE_DB" ] && fd_matches=$((fd_matches + 1))
-done
+done < <(/var/lib/svc/lib/clean-drop runuser -u "${AGENT_USER:-dev}" -- find "/proc/$pid/fd" -maxdepth 1 -type l -printf '%p\t%l\n' 2>/dev/null || true)
 chmod 600 "$fd_evidence"
 lock_line=$(awk -v pid="$pid" -v inode="$db_inode" \
   '$4 == "WRITE" && $5 == pid && $6 ~ (":" inode "$") {print; found=1} END {exit !found}' \

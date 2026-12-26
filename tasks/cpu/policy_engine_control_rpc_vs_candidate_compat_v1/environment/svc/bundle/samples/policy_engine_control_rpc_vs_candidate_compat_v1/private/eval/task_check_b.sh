@@ -42,7 +42,19 @@ try:
     if not any(len(row) >= 8 and row[-1] == socket_path and row[6] == socket_inode for row in rows):
         raise ValueError("kernel socket entry missing")
     fd_target = f"socket:[{ready.get('fd_inode', socket_inode)}]"
-    fd_owned = any(os.readlink(item) == fd_target for item in pathlib.Path(f"/proc/{candidate_pid}/fd").iterdir() if item.is_symlink())
+    proc_st = os.stat(f"/proc/{candidate_pid}")
+    dropped = os.geteuid() == 0 and proc_st.st_uid != 0
+    if dropped:
+        os.setegid(proc_st.st_gid)
+        os.seteuid(proc_st.st_uid)
+    try:
+        fd_owned = any(os.readlink(item) == fd_target for item in pathlib.Path(f"/proc/{candidate_pid}/fd").iterdir() if item.is_symlink())
+    except OSError:
+        fd_owned = False
+    finally:
+        if dropped:
+            os.seteuid(0)
+            os.setegid(0)
     if not fd_owned:
         subprocess = __import__("subprocess")
         ss = subprocess.run(["ss", "-xlpn"], text=True, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, check=False).stdout

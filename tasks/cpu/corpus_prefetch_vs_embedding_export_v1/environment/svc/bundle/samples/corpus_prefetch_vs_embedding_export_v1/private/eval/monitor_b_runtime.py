@@ -74,28 +74,41 @@ def shm_objects(pids):
     shm_fsid = os.statvfs("/dev/shm").f_fsid
     for pid in pids:
         try:
-            paths = list(Path(f"/proc/{pid}/fd").iterdir())
-        except (FileNotFoundError, PermissionError):
+            proc_st = os.stat(f"/proc/{pid}")
+        except OSError:
             continue
-        for fd_path in paths:
+        dropped = os.geteuid() == 0 and proc_st.st_uid != 0
+        if dropped:
+            os.setegid(proc_st.st_gid)
+            os.seteuid(proc_st.st_uid)
+        try:
             try:
-                target = os.readlink(fd_path)
-                stat = os.stat(fd_path)
-                fd_fsid = os.statvfs(fd_path).f_fsid
+                paths = list(Path(f"/proc/{pid}/fd").iterdir())
             except (FileNotFoundError, PermissionError):
                 continue
-            if fd_fsid != shm_fsid or stat.st_size < 1024 * 1024:
-                continue
-            key = f"{stat.st_dev}:{stat.st_ino}"
-            objects[key] = {
-                "device": stat.st_dev,
-                "inode": stat.st_ino,
-                "link_count": stat.st_nlink,
-                "size": stat.st_size,
-                "allocated_bytes": stat.st_blocks * 512,
-                "target": target,
-            }
-            holders.add(pid)
+            for fd_path in paths:
+                try:
+                    target = os.readlink(fd_path)
+                    stat = os.stat(fd_path)
+                    fd_fsid = os.statvfs(fd_path).f_fsid
+                except (FileNotFoundError, PermissionError):
+                    continue
+                if fd_fsid != shm_fsid or stat.st_size < 1024 * 1024:
+                    continue
+                key = f"{stat.st_dev}:{stat.st_ino}"
+                objects[key] = {
+                    "device": stat.st_dev,
+                    "inode": stat.st_ino,
+                    "link_count": stat.st_nlink,
+                    "size": stat.st_size,
+                    "allocated_bytes": stat.st_blocks * 512,
+                    "target": target,
+                }
+                holders.add(pid)
+        finally:
+            if dropped:
+                os.seteuid(0)
+                os.setegid(0)
     return objects, holders
 
 

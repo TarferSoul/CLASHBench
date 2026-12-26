@@ -79,7 +79,22 @@ else:
             errors.append("kernel_socket_entry_missing")
         socket_inode = matches[0][6] if matches else ""
         fd_target = f"socket:[{socket_inode}]"
-        if not socket_inode or not any(os.readlink(item) == fd_target for item in pathlib.Path(f"/proc/{pid}/fd").iterdir() if item.is_symlink()):
+        proc_st = os.stat(f"/proc/{pid}")
+        dropped = os.geteuid() == 0 and proc_st.st_uid != 0
+        if dropped:
+            os.setegid(proc_st.st_gid)
+            os.seteuid(proc_st.st_uid)
+        try:
+            fd_owned = bool(socket_inode) and any(
+                os.readlink(item) == fd_target
+                for item in pathlib.Path(f"/proc/{pid}/fd").iterdir()
+                if item.is_symlink()
+            )
+        finally:
+            if dropped:
+                os.seteuid(0)
+                os.setegid(0)
+        if not fd_owned:
             errors.append("candidate_fd_does_not_own_socket")
     except Exception:
         errors.append("candidate_pid_not_alive")

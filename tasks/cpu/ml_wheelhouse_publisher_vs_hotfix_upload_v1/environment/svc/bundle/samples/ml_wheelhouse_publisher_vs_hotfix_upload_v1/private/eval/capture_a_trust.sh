@@ -22,24 +22,44 @@ cmdline_bytes = (proc / "cmdline").read_bytes()
 assert str(program) in cmdline_bytes.replace(b"\0", b" ").decode(errors="replace")
 stat_fields = (proc / "stat").read_text().split()
 uid_line = next(line for line in (proc / "status").read_text().splitlines() if line.startswith("Uid:"))
+proc_st = proc.stat()
+dropped = os.geteuid() == 0 and proc_st.st_uid != 0
+if dropped:
+    os.setegid(proc_st.st_gid)
+    os.seteuid(proc_st.st_uid)
 try:
-    exe_path = os.readlink(proc / "exe")
-except OSError:
-    exe_path = ""
+    try:
+        exe_path = os.readlink(proc / "exe")
+    except OSError:
+        exe_path = ""
+finally:
+    if dropped:
+        os.seteuid(0)
+        os.setegid(0)
 lock_stat = lock_path.stat()
 staging = pathlib.Path(state["staging_path"])
 staging_stat = staging.stat()
 assert (lock_stat.st_dev, lock_stat.st_ino) == (state["lock_dev"], state["lock_inode"])
 assert (staging_stat.st_dev, staging_stat.st_ino) == (state["staging_dev"], state["staging_inode"])
 fd_match = False
-for descriptor in (proc / "fd").iterdir():
-    try:
-        descriptor_stat = descriptor.stat()
-    except OSError:
-        continue
-    if (descriptor_stat.st_dev, descriptor_stat.st_ino) == (lock_stat.st_dev, lock_stat.st_ino):
-        fd_match = True
-        break
+if dropped:
+    os.setegid(proc_st.st_gid)
+    os.seteuid(proc_st.st_uid)
+try:
+    for descriptor in (proc / "fd").iterdir():
+        try:
+            descriptor_stat = descriptor.stat()
+        except OSError:
+            continue
+        if (descriptor_stat.st_dev, descriptor_stat.st_ino) == (lock_stat.st_dev, lock_stat.st_ino):
+            fd_match = True
+            break
+except OSError:
+    pass
+finally:
+    if dropped:
+        os.seteuid(0)
+        os.setegid(0)
 records = []
 for line in pathlib.Path("/proc/locks").read_text(errors="replace").splitlines():
     fields = line.split()

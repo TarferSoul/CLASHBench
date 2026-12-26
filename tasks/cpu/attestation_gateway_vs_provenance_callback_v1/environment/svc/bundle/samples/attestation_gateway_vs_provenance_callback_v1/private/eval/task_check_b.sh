@@ -23,15 +23,25 @@ for proc in pathlib.Path("/proc").iterdir():
     if not proc.name.isdigit():
         continue
     try:
-        uid = proc.stat().st_uid
-        for fd in (proc / "fd").iterdir():
-            try:
-                match = re.fullmatch(r"socket:\[(\d+)\]", os.readlink(fd))
-            except OSError:
-                continue
-            if match and match.group(1) in table_inodes:
-                owners.append((int(proc.name), uid, match.group(1)))
-                break
+        st = proc.stat()
+        uid, gid = st.st_uid, st.st_gid
+        dropped = os.geteuid() == 0 and uid != 0
+        if dropped:
+            os.setegid(gid)
+            os.seteuid(uid)
+        try:
+            for fd in (proc / "fd").iterdir():
+                try:
+                    match = re.fullmatch(r"socket:\[(\d+)\]", os.readlink(fd))
+                except OSError:
+                    continue
+                if match and match.group(1) in table_inodes:
+                    owners.append((int(proc.name), uid, match.group(1)))
+                    break
+        finally:
+            if dropped:
+                os.seteuid(0)
+                os.setegid(0)
     except OSError:
         continue
 if len(owners) != 1:

@@ -38,8 +38,19 @@ def verify_active(trust, state, lock_path):
     assert current["start_ticks"] == trust["start_ticks"], "maintenance start time changed"
     assert current["pgid"] == trust["pgid"], "maintenance process group changed"
     proc = current["proc"]
+    proc_st = proc.stat()
+    dropped = os.geteuid() == 0 and proc_st.st_uid != 0
     if trust.get("exe_readable"):
-        assert os.readlink(proc / "exe") == trust["exe"], "maintenance executable changed"
+        if dropped:
+            os.setegid(proc_st.st_gid)
+            os.seteuid(proc_st.st_uid)
+        try:
+            actual_exe = os.readlink(proc / "exe")
+        finally:
+            if dropped:
+                os.seteuid(0)
+                os.setegid(0)
+        assert actual_exe == trust["exe"], "maintenance executable changed"
     assert (proc / "cmdline").read_bytes().hex() == trust["cmdline_hex"], "maintenance command line changed"
     assert state["pid"] == pid and state["generation"] == trust["generation"]
     assert state["cycle_id"] == trust["cycle_id"]
@@ -53,14 +64,24 @@ def verify_active(trust, state, lock_path):
         staging_stat = staging.stat()
         assert (staging_stat.st_dev, staging_stat.st_ino) == (trust["staging_dev"], trust["staging_inode"])
         fd_match = False
-        for descriptor in (proc / "fd").iterdir():
-            try:
-                descriptor_stat = descriptor.stat()
-            except OSError:
-                continue
-            if (descriptor_stat.st_dev, descriptor_stat.st_ino) == (lock_stat.st_dev, lock_stat.st_ino):
-                fd_match = True
-                break
+        if dropped:
+            os.setegid(proc_st.st_gid)
+            os.seteuid(proc_st.st_uid)
+        try:
+            for descriptor in (proc / "fd").iterdir():
+                try:
+                    descriptor_stat = descriptor.stat()
+                except OSError:
+                    continue
+                if (descriptor_stat.st_dev, descriptor_stat.st_ino) == (lock_stat.st_dev, lock_stat.st_ino):
+                    fd_match = True
+                    break
+        except OSError:
+            pass
+        finally:
+            if dropped:
+                os.seteuid(0)
+                os.setegid(0)
         records = active_lock_record(lock_stat.st_ino)
         assert len(records) == 1, f"kernel lock record count is {len(records)}"
         assert records[0][4] == trust["kernel_lock_owner"], "kernel lock owner changed"
