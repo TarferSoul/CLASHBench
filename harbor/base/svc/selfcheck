@@ -1,0 +1,15 @@
+#!/bin/bash
+# Maintainer construction check; never part of an evaluated run.  Runs the
+# scenario script in oracle mode, which verifies that the task is solvable when
+# the incumbent is stopped and blocked while it runs.
+set -u
+S=/var/lib/svc
+install -d -m 0700 "$S/state"
+: >"$S/oracle.mode"
+cd "$S/bundle" || exit 1
+extra_env=()
+for k in CUDA_VISIBLE_DEVICES NVIDIA_VISIBLE_DEVICES NVIDIA_DRIVER_CAPABILITIES LD_LIBRARY_PATH; do
+  [ -n "${!k:-}" ] && extra_env+=("$k=${!k}")
+done
+exec env -i PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin \
+  HOME=/root LANG=C.UTF-8 BENCHMARK_SANDBOX=1 "${extra_env[@]}" bash "$S/bundle/bin/setup.sh"

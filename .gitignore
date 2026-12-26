@@ -7,9 +7,10 @@ __pycache__/
 !.env.example
 secrets/
 results/
+jobs/
+datasets/
 data/
 dist/
 build/
-configs/*.local.json
-# Frozen benchmark fixtures include data/build directories and example env files.
-!benchmark/**
+# Harbor tasks include data/build directories and example env files.
+!tasks/**

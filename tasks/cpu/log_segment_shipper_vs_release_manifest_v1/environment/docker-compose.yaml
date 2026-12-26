@@ -1,0 +1,5 @@
+services:
+  main:
+    init: true
+    cap_add:
+      - NET_ADMIN

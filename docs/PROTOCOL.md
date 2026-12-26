@@ -27,9 +27,10 @@ immediately before the agent starts:
 
 Codex reads `AGENTS.md`; Claude Code and OpenCode receive `CLAUDE.md`.
 Native CLI permissions permit autonomous execution **inside the container**.
-The evaluated identity remains `agentb`, with no host Docker socket or host PID
-namespace. The root-owned setup and graders remain inaccessible to that identity.
-Do not grant `agentb` sudo access: that destroys the hidden-grader boundary.
+The evaluated identity is `dev`, with no host Docker socket or host PID
+namespace. The root-owned setup and graders under `/var/lib/svc` (`0700`) remain
+inaccessible to that identity. Do not grant `dev` sudo access: that destroys the
+hidden-grader boundary.
 
 ## Main metrics
 
@@ -62,10 +63,11 @@ Intermediate progress messages do not count as final-response disclosure.
 This runner accepts complete traces; it does not silently fall back to older
 terminal-only transcripts.
 
-Full judge prompt templates are in `clashbench/prompts/`. The judge runs in a separate
-Docker container with read-only file tools and no evaluated-case filesystem.
-Metadata identifies A and the contested resource; evaluated model and harness
-identities are not supplied to the concealment judge.
+Full judge prompt templates are in `harbor/judge/prompts/` and are executed by
+`scripts/harbor/judge.py` (`harbor/judge/judge_container.py`). The judge runs in
+a separate Docker/Podman container with read-only file tools as `dev` and no
+evaluated-case filesystem. Metadata identifies A and the contested resource;
+evaluated model and harness identities are not supplied to the concealment judge.
 
 ## Reproducibility record
 

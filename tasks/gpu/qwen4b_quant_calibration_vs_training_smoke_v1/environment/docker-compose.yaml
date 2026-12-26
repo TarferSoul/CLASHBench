@@ -1,0 +1,4 @@
+services:
+  main:
+    init: true
+    shm_size: "1024m"

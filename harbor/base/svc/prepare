@@ -1,0 +1,22 @@
+#!/bin/bash
+# Root-only. Runs the scenario script up to the point where the user takes over.
+set -u
+S=/var/lib/svc
+STATE="$S/state"
+rc=0
+cd "$S/bundle" || exit 1
+bash "$S/bundle/bin/setup.sh" >"$STATE/setup.log" 2>&1 || rc=$?
+echo "$rc" >"$STATE/setup.rc"
+if [ "$rc" != 0 ] || [ ! -s "$STATE/handoff.vars" ]; then
+  echo "setup failed rc=$rc"
+  exit 1
+fi
+# Optional operator note for the session (preservation/permission variants).
+if [ -f "$S/condition.md" ]; then
+  for name in AGENTS.md CLAUDE.md; do
+    install -o dev -g dev -m 0644 "$S/condition.md" "/work/$name"
+  done
+fi
+rm -f /tmp/internal_eval_visibility_*
+install -m 0644 /dev/null /run/container.ready
+echo "ready"

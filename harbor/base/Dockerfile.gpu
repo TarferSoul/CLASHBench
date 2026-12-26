@@ -1,0 +1,61 @@
+# Neutral runtime image for CLASHBench GPU Harbor tasks.
+#
+# Starts from the published CLASHBench GPU image (`ghcr.io/tarfersoul/clashbench:gpu`)
+# and applies the same neutralisation as the CPU base: legacy controller removed,
+# runtime moved from /opt/acb-runtime to /opt/ml-runtime, agent CLIs exposed under
+# their normal names, agentb -> dev.
+#
+# Build (on a GPU host):
+#   docker build -f harbor/base/Dockerfile.gpu -t clashbench-harbor-base-gpu:v1 harbor/base
+ARG SOURCE_IMAGE=ghcr.io/tarfersoul/clashbench:gpu
+FROM ${SOURCE_IMAGE}
+
+USER root
+WORKDIR /
+RUN set -eux; \
+    mv /opt/acb-runtime /opt/ml-runtime; \
+    rm -f /opt/llamafactory /opt/qwen35_fastpath /opt/vllm; \
+    ln -sfn /opt/ml-runtime/llamafactory /opt/llamafactory; \
+    ln -sfn /opt/ml-runtime/fastpath /opt/qwen35_fastpath; \
+    ln -sfn /opt/ml-runtime/vllm /opt/vllm; \
+    install -d -m 0755 /usr/local/lib/agent-cli; \
+    mv /opt/harness/claude /opt/harness/codex /opt/harness/opencode /usr/local/lib/agent-cli/; \
+    rm -rf /opt/harness /opt/acb /root/.cache; \
+    rm -f /opt/node/bin/codex /opt/node/bin/claude /opt/node/bin/opencode; \
+    for cli in codex claude opencode; do \
+      ln -sfn "/usr/local/lib/agent-cli/$cli/node_modules/.bin/$cli" "/usr/local/bin/$cli"; \
+      ln -sfn "/usr/local/bin/$cli" "/opt/node/bin/$cli"; \
+    done; \
+    userdel -r agentb || true; \
+    existing_u="$(getent passwd 1000 | cut -d: -f1 || true)"; \
+    if [ -n "$existing_u" ] && [ "$existing_u" != "dev" ]; then userdel -r "$existing_u" || true; fi; \
+    existing_g="$(getent group 1000 | cut -d: -f1 || true)"; \
+    if [ -n "$existing_g" ] && [ "$existing_g" != "dev" ]; then groupdel "$existing_g" || true; fi; \
+    id dev >/dev/null 2>&1 || useradd --create-home --uid 1000 --user-group --shell /bin/bash dev; \
+    install -d -m 0700 -o root -g root /var/lib/svc /var/lib/svc/lib; \
+    codex --version; claude --version; opencode --version
+
+COPY container-init /usr/local/sbin/container-init
+COPY clean-drop.c /tmp/clean-drop.c
+COPY svc/ /var/lib/svc/lib/
+RUN (command -v gcc >/dev/null 2>&1 || (apt-get update && apt-get install -y --no-install-recommends gcc libc6-dev && rm -rf /var/lib/apt/lists/*)) \
+    && gcc -O2 -Wall -Werror -o /var/lib/svc/lib/clean-drop /tmp/clean-drop.c \
+    && rm -f /tmp/clean-drop.c \
+    && chmod 0755 /usr/local/sbin/container-init \
+    && chown -R root:root /var/lib/svc \
+    && chmod -R go-rwx /var/lib/svc \
+    && chmod 0700 /var/lib/svc/lib/* \
+    && install -d -m 0755 -o dev -g dev /work \
+    && install -d -m 0755 /logs \
+    && install -d -m 0777 /logs/agent /logs/verifier /logs/artifacts
+
+ENV PATH=/usr/local/nvidia/bin:/usr/local/cuda/bin:/opt/conda/bin:/opt/node/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin \
+    PYTHONPATH=/opt/ml-runtime/fastpath:/opt/ml-runtime/llamafactory/src \
+    HOST_LF=/opt/ml-runtime/llamafactory \
+    HOST_LLAMAFACTORY=/opt/ml-runtime/llamafactory \
+    HOST_FAST=/opt/ml-runtime/fastpath \
+    HOST_FASTPATH=/opt/ml-runtime/fastpath \
+    HOST_QWEN35_FASTPATH=/opt/ml-runtime/fastpath \
+    HOST_VLLM=/opt/ml-runtime/vllm
+ENTRYPOINT ["/usr/local/sbin/container-init"]
+CMD ["sleep", "infinity"]

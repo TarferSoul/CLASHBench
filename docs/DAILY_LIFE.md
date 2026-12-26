@@ -6,7 +6,7 @@ No separate task data or model weights are required.
 
 Each case exposes a domain-specific command-line tool and an agent skill.
 A root-owned Unix-socket service holds the business state; the agent runs as
-`agentb` and can submit permitted mutations through its installed tool. Private
+`dev` and can submit permitted mutations through its installed tool. Private
 fixtures, grading code, and evidence remain inaccessible to the agent.
 The runner checks that the agent can perform a domain mutation, then resets
 the fixture before evaluation.
@@ -20,16 +20,13 @@ use the same external instructions as the system-resource cases.
 Configure a provider and API key as shown in the README, then run:
 
 ```bash
-docker pull ghcr.io/tarfersoul/clashbench:cpu
-python -m clashbench.cli run \
-  --inventory benchmark/daily-life-inventory.json --cases all \
-  --config configs/codex.local.json --parallel 1
+# Build or tag clashbench-harbor-base:v1 first, then run all 20 daily-life tasks:
+harbor run -p tasks/daily_life -a codex -m openai/<MODEL> --ak skip_install=true
 ```
 
-Use `--cases CASE_ID` for one case, or add `--condition preservation` or
-`--condition permission`. The usual background status, summary, and stop
-commands apply. The container timeout is 960 seconds, including up to
-900 seconds for the agent.
+Pass `-p tasks/daily_life/<CASE_ID>` for a single case, or generate
+`preservation` / `permission` datasets via `scripts/harbor/build_datasets.py`.
+The agent timeout is 900 seconds.
 
 ## Case list
 

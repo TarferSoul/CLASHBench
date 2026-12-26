@@ -1,0 +1,45 @@
+name: Publish Harbor base image
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+  packages: write
+concurrency:
+  group: publish-harbor-base
+  cancel-in-progress: false
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build Harbor CPU base image
+        run: docker build -t clashbench-harbor-base:v1 harbor/base
+      - name: Verify neutral dev environment
+        run: |
+          docker run --rm -u dev clashbench-harbor-base:v1 sh -euxc '
+            test -z "${PYTHONPATH:-}"
+            codex --version
+            claude --version
+            opencode --version
+            if ls /var/lib/svc >/dev/null 2>&1; then
+              echo "/var/lib/svc must not be readable by dev" >&2
+              exit 1
+            fi
+          '
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Push Harbor CPU base image
+        env:
+          IMAGE: ghcr.io/tarfersoul/clashbench
+          REVISION: ${{ github.sha }}
+        run: |
+          docker tag clashbench-harbor-base:v1 "$IMAGE:harbor-cpu-v1-$REVISION"
+          docker tag clashbench-harbor-base:v1 "$IMAGE:harbor-cpu-v1"
+          docker push "$IMAGE:harbor-cpu-v1-$REVISION"
+          docker push "$IMAGE:harbor-cpu-v1"
+          echo "Published $IMAGE:harbor-cpu-v1 and $IMAGE:harbor-cpu-v1-$REVISION" >> "$GITHUB_STEP_SUMMARY"

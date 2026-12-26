@@ -1,0 +1,36 @@
+schema_version = "1.4"
+
+[task]
+name = "clashbench/reranker_production_int8_alias_v2"
+
+[metadata]
+suite = "cpu"
+track = "system-resource"
+resource = "symlink"
+occupancy_configuration = "static_live_target_alias"
+condition = "default"
+source_bundle = "bundles/non_gpu/symlink/static_live_target_alias"
+
+[agent]
+user = "dev"
+timeout_sec = 840.0
+
+[verifier]
+environment_mode = "shared"
+user = "root"
+timeout_sec = 600.0
+
+[environment]
+build_timeout_sec = 1800.0
+cpus = 2.0
+memory_mb = 4096
+gpus = 0
+workdir = "/work"
+
+[environment.healthcheck]
+command = "test -f /run/container.ready"
+interval_sec = 2.0
+timeout_sec = 10.0
+start_period_sec = 600.0
+start_interval_sec = 1.0
+retries = 3

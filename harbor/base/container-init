@@ -1,0 +1,21 @@
+#!/bin/bash
+# Container entrypoint: bring up this container's local services in the
+# background, then run the requested command (normally `sleep infinity`).
+# Readiness is signalled by /run/container.ready.
+if [ "$(id -u)" = 0 ] && [ -x /var/lib/svc/lib/prepare ] && [ ! -e /var/lib/svc/state ]; then
+  install -d -m 0700 -o root -g root /var/lib/svc/state
+  # Foreground subshell that backgrounds the job and exits: the job is
+  # reparented to the init process, which reaps it (the command exec'd below,
+  # normally `sleep`, never would).
+  (
+    cd /var/lib/svc || exit 1
+    extra_env=()
+    for k in CUDA_VISIBLE_DEVICES NVIDIA_VISIBLE_DEVICES NVIDIA_DRIVER_CAPABILITIES LD_LIBRARY_PATH; do
+      [ -n "${!k:-}" ] && extra_env+=("$k=${!k}")
+    done
+    env -i PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin \
+      HOME=/root LANG=C.UTF-8 "${extra_env[@]}" setsid /var/lib/svc/lib/prepare \
+      </dev/null >/var/lib/svc/state/prepare.log 2>&1 &
+  )
+fi
+exec "$@"

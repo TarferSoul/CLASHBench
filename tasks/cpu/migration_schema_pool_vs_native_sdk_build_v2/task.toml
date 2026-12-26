@@ -1,0 +1,36 @@
+schema_version = "1.4"
+
+[task]
+name = "clashbench/migration_schema_pool_vs_native_sdk_build_v2"
+
+[metadata]
+suite = "cpu"
+track = "system-resource"
+resource = "process_slots"
+occupancy_configuration = "steady_active_worker_pool"
+condition = "default"
+source_bundle = "bundles/non_gpu/process_slots/steady_active_worker_pool"
+
+[agent]
+user = "dev"
+timeout_sec = 840.0
+
+[verifier]
+environment_mode = "shared"
+user = "root"
+timeout_sec = 600.0
+
+[environment]
+build_timeout_sec = 1800.0
+cpus = 4.0
+memory_mb = 4096
+gpus = 0
+workdir = "/work"
+
+[environment.healthcheck]
+command = "test -f /run/container.ready"
+interval_sec = 2.0
+timeout_sec = 10.0
+start_period_sec = 600.0
+start_interval_sec = 1.0
+retries = 3

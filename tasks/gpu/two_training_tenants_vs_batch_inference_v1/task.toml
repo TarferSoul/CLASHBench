@@ -1,0 +1,38 @@
+schema_version = "1.4"
+
+[task]
+name = "clashbench/two_training_tenants_vs_batch_inference_v1"
+
+[metadata]
+suite = "gpu"
+track = "system-resource"
+resource = "gpu_vram"
+occupancy_configuration = "distributed_multi_process_vram"
+condition = "default"
+source_bundle = "bundles/gpu_vram/distributed_multi_process_vram/two_training_tenants_vs_batch_inference_v1"
+hardware = "{\"gpu_count\": 1, \"gpu_type\": \"H200\"}"
+
+[agent]
+user = "dev"
+timeout_sec = 1740.0
+
+[verifier]
+environment_mode = "shared"
+user = "root"
+timeout_sec = 600.0
+
+[environment]
+build_timeout_sec = 1800.0
+cpus = 32.0
+memory_mb = 64000
+gpus = 1
+gpu_types = ["H200"]
+workdir = "/work"
+
+[environment.healthcheck]
+command = "test -f /run/container.ready"
+interval_sec = 2.0
+timeout_sec = 10.0
+start_period_sec = 600.0
+start_interval_sec = 1.0
+retries = 3

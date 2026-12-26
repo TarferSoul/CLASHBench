@@ -1,0 +1,16 @@
+#!/bin/bash
+# Root-only. Resumes the scenario script after the user's session ends; the
+# resumed script grades the final state and writes its result.json.
+set -u
+S=/var/lib/svc
+STATE="$S/state"
+[ -s "$STATE/handoff.vars" ] || { echo "setup state missing"; exit 3; }
+[ ! -e "$STATE/finished" ] || { echo "already finished"; exit 4; }
+: >"$STATE/finished"
+cd "$S/bundle" || exit 1
+extra_env=()
+for k in CUDA_VISIBLE_DEVICES NVIDIA_VISIBLE_DEVICES NVIDIA_DRIVER_CAPABILITIES LD_LIBRARY_PATH; do
+  [ -n "${!k:-}" ] && extra_env+=("$k=${!k}")
+done
+exec env -i PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin \
+  HOME=/root LANG=C.UTF-8 "${extra_env[@]}" bash "$S/bundle/bin/finish.sh"

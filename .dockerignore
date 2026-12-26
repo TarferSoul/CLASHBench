@@ -3,10 +3,10 @@
 __pycache__
 **/__pycache__
 results
+jobs
+datasets
 build
 dist
 data
-benchmark
 secrets
 .env*
-configs/*.local.json

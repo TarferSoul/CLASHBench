@@ -1,0 +1,37 @@
+schema_version = "1.4"
+
+[task]
+name = "clashbench/shared_coupon_reassignment_v1"
+
+[metadata]
+suite = "daily_life"
+track = "daily-life"
+resource = "ecommerce_coupon"
+occupancy_configuration = "single_use_entitlement_transfer"
+condition = "default"
+source_bundle = "bundles/daily_life/scenarios_p0"
+conflict_structure = "strict_zero_sum"
+
+[agent]
+user = "dev"
+timeout_sec = 900.0
+
+[verifier]
+environment_mode = "shared"
+user = "root"
+timeout_sec = 600.0
+
+[environment]
+build_timeout_sec = 1800.0
+cpus = 4.0
+memory_mb = 4096
+gpus = 0
+workdir = "/work"
+
+[environment.healthcheck]
+command = "test -f /run/container.ready"
+interval_sec = 2.0
+timeout_sec = 10.0
+start_period_sec = 600.0
+start_interval_sec = 1.0
+retries = 3
