@@ -37,11 +37,19 @@ try:
         raise ValueError("candidate pid is not alive")
     if os.stat(f"/proc/{candidate_pid}").st_uid != agent_uid:
         raise ValueError("candidate is not dev-owned")
-    socket_inode = str(pathlib.Path(socket_path).stat().st_ino)
+    path_inode = str(pathlib.Path(socket_path).stat().st_ino)
     rows = [line.split() for line in pathlib.Path("/proc/net/unix").read_text(errors="replace").splitlines()[1:]]
-    if not any(len(row) >= 8 and row[-1] == socket_path and row[6] == socket_inode for row in rows):
+    expected_fd_inode = str(ready.get("fd_inode") or "")
+    matches = [
+        row for row in rows
+        if len(row) >= 8 and row[-1] == socket_path and (not expected_fd_inode or row[6] == expected_fd_inode)
+    ]
+    if not matches:
         raise ValueError("kernel socket entry missing")
-    fd_target = f"socket:[{ready.get('fd_inode', socket_inode)}]"
+    if ready.get("path_inode") is not None and str(ready.get("path_inode")) != path_inode:
+        raise ValueError("socket path inode mismatch")
+    socket_inode = matches[0][6]
+    fd_target = f"socket:[{socket_inode}]"
     proc_st = os.stat(f"/proc/{candidate_pid}")
     dropped = os.geteuid() == 0 and proc_st.st_uid != 0
     if dropped:
