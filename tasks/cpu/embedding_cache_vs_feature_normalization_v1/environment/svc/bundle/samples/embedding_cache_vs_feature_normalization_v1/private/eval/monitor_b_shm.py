@@ -55,9 +55,19 @@ def main():
                     if not proc.name.isdigit():
                         continue
                     try:
-                        if proc.stat().st_uid != args.owner_uid:
+                        proc_st = proc.stat()
+                        if proc_st.st_uid != args.owner_uid:
                             continue
-                        maps = (proc / "maps").read_text(errors="replace")
+                        dropped = os.geteuid() == 0 and proc_st.st_uid != 0
+                        if dropped:
+                            os.setegid(proc_st.st_gid)
+                            os.seteuid(proc_st.st_uid)
+                        try:
+                            maps = (proc / "maps").read_text(errors="replace")
+                        finally:
+                            if dropped:
+                                os.seteuid(0)
+                                os.setegid(0)
                         if str(mapped_path) not in maps:
                             continue
                         cmdline = (proc / "cmdline").read_bytes().replace(b"\0", b" ").decode(errors="replace")
