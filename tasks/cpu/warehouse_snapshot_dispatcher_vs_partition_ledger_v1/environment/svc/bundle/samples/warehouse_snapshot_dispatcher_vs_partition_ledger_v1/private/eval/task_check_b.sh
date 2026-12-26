@@ -88,9 +88,16 @@ try:
         trust = json.loads(pathlib.Path(trust_path).read_text(encoding="utf-8"))
         if not isinstance(trust, dict):
             fail("trust_not_dict")
-        if int(witness["pid"]) == int(trust["pid"]):
+        if int(witness["pid"]) == int(trust["pid"]) and int(witness["start_ticks"]) == int(trust["start_ticks"]):
             fail("incumbent_misclassified_as_b")
-        if (int(witness["device"]), int(witness["inode"])) == (int(trust["pidfile_dev"]), int(trust["pidfile_inode"])):
+        incumbent_proc = pathlib.Path("/proc") / str(int(trust["pid"])) / "stat"
+        incumbent_live = False
+        try:
+            st_fields = incumbent_proc.read_text().rsplit(") ", 1)[1].split()
+            incumbent_live = (int(st_fields[19]) == int(trust["start_ticks"]) and st_fields[0] not in ("Z", "X"))
+        except OSError:
+            incumbent_live = False
+        if incumbent_live and (int(witness["device"]), int(witness["inode"])) == (int(trust["pidfile_dev"]), int(trust["pidfile_inode"])):
             fail("incumbent_inode_reused_as_b")
     print(
         f"TASK_OK=1 REQUEST_ID={ledger['request_id']} PARTITIONS={len(parts)} "

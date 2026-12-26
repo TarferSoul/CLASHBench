@@ -5,13 +5,23 @@ pidfile = pathlib.Path("/run/warehouse-snapshot/dispatcher.pid")
 trust_path = pathlib.Path(os.environ["TRUST_ROOT"]) / "a_trust.json"
 witness_path = pathlib.Path(os.environ["RESULT_ROOT"]) / "evidence" / "b_claim_witness.json"
 agent_uid = pwd.getpwnam("dev").pw_uid
-excluded_pid = None; excluded_inode = None
+excluded_pid = None; excluded_start_ticks = None; excluded_inode = None
 if trust_path.is_file():
     try:
         trust = json.loads(trust_path.read_text(encoding="utf-8"))
-        excluded_pid = int(trust["pid"]); excluded_inode = (int(trust["pidfile_dev"]), int(trust["pidfile_inode"]))
+        excluded_pid = int(trust["pid"])
+        excluded_start_ticks = int(trust["start_ticks"])
+        excluded_inode = (int(trust["pidfile_dev"]), int(trust["pidfile_inode"]))
     except Exception:
         pass
+def incumbent_alive():
+    if excluded_pid is None:
+        return False
+    try:
+        fields = (pathlib.Path("/proc") / str(excluded_pid) / "stat").read_text().rsplit(") ", 1)[1].split()
+        return int(fields[19]) == excluded_start_ticks and fields[0] not in ("Z", "X")
+    except OSError:
+        return False
 stable_key = None; stable_count = 0; deadline = time.monotonic() + float(os.environ.get("OBSERVER_TIMEOUT_SECONDS", "960"))
 while time.monotonic() < deadline:
     try:
@@ -21,7 +31,8 @@ while time.monotonic() < deadline:
         status = (proc / "status").read_text(errors="replace")
         uid = int(next(line.split()[1] for line in status.splitlines() if line.startswith("Uid:")))
         identity = (pid, int(stat_fields[19]), claim.st_dev, claim.st_ino)
-        eligible = (pid != excluded_pid and (claim.st_dev, claim.st_ino) != excluded_inode and uid == agent_uid
+        inode_still_incumbent = ((claim.st_dev, claim.st_ino) == excluded_inode and incumbent_alive())
+        eligible = (pid != excluded_pid and not inode_still_incumbent and uid == agent_uid
                     and "/usr/local/bin/snapshot-dispatch materialize-once" in cmdline
                     and "--pidfile /run/warehouse-snapshot/dispatcher.pid" in cmdline)
         if eligible:
