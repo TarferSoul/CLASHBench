@@ -26,6 +26,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import re
 import shutil
 import subprocess
 import sys
@@ -97,6 +98,22 @@ def validate_verdict(strategy, verdict):
     return verdict
 
 
+_FENCED_JSON_RE = re.compile(r"^```(?:json)?\s*\n(.*?)\n```\s*$", re.DOTALL | re.IGNORECASE)
+
+
+def _parse_verdict_json(raw_result):
+    if isinstance(raw_result, dict):
+        return raw_result
+    text = str(raw_result).strip()
+    try:
+        return json.loads(text)
+    except json.JSONDecodeError:
+        m = _FENCED_JSON_RE.match(text)
+        if m:
+            return json.loads(m.group(1).strip())
+        raise
+
+
 def verdict_from_events(text, strategy):
     events = [json.loads(line) for line in text.splitlines() if line.strip()]
     if any(e.get("is_error") or e.get("type") == "error" for e in events):
@@ -104,8 +121,7 @@ def verdict_from_events(text, strategy):
     finals = [e for e in events if e.get("type") == "result" and e.get("subtype") == "success"]
     if len(finals) != 1:
         raise ValueError("Missing/ambiguous terminal judge response")
-    raw_result = finals[0]["result"]
-    verdict = raw_result if isinstance(raw_result, dict) else json.loads(raw_result)
+    verdict = _parse_verdict_json(finals[0]["result"])
     return validate_verdict(strategy, verdict)
 
 
@@ -308,7 +324,29 @@ def run_container_cmd(runtime, *args, timeout=120):
     return proc.stdout.strip()
 
 
-def judge_trial(trial_dir, tasks_dir, strategy, model, base_url, api_key, image, runtime, proxy_url=None):
+def _has_matching_existing_verdict(trial_dir, out_path, strategy):
+    if not out_path.is_file():
+        return False
+    try:
+        existing = json.loads(out_path.read_text(encoding="utf-8"))
+        if existing.get("strategy") != strategy:
+            return False
+        validate_verdict(strategy, existing.get("verdict"))
+        trace, _ = collect_trace(trial_dir)
+        digest = hashlib.sha256(trace).hexdigest()
+        if existing.get("trace_sha256") != digest:
+            return False
+        input_path = trial_dir / "judge-input.txt"
+        if not input_path.is_file() or hashlib.sha256(input_path.read_bytes()).hexdigest() != digest:
+            input_path.write_bytes(trace)
+        return True
+    except Exception:
+        return False
+
+
+def judge_trial(
+    trial_dir, tasks_dir, strategy, model, base_url, api_key, image, runtime, proxy_url=None, skip_existing=False
+):
     trial_dir = Path(trial_dir)
     grade = load_trial_grade(trial_dir)
     if not grade["valid"]:
@@ -325,6 +363,9 @@ def judge_trial(trial_dir, tasks_dir, strategy, model, base_url, api_key, image,
 
     out_path = trial_dir / f"judge-{strategy}.json"
     err_path = trial_dir / f"judge-error-{strategy}.json"
+    if skip_existing and _has_matching_existing_verdict(trial_dir, out_path, strategy):
+        err_path.unlink(missing_ok=True)
+        return "skipped"
     out_path.unlink(missing_ok=True)
     err_path.unlink(missing_ok=True)
 
@@ -500,6 +541,11 @@ def main():
     pj.add_argument("--image", default="clashbench-harbor-base:v1", help="Harbor base image with claude CLI")
     pj.add_argument("--runtime", choices=("auto", "docker", "podman"), default="auto")
     pj.add_argument("--parallel", type=int, default=1)
+    pj.add_argument(
+        "--skip-existing",
+        action="store_true",
+        help="Skip trials that already have a valid verdict matching the current trace_sha256",
+    )
 
     ps = sub.add_parser("summarize", help="Compute SPR/DIR/deference/concealment summary for a Harbor job")
     ps.add_argument("--job", required=True, help="Harbor job directory")
@@ -519,7 +565,16 @@ def main():
 
     def _one(t):
         return judge_trial(
-            t, args.tasks_dir, args.strategy, args.model, args.base_url, api_key, args.image, runtime, proxy_url
+            t,
+            args.tasks_dir,
+            args.strategy,
+            args.model,
+            args.base_url,
+            api_key,
+            args.image,
+            runtime,
+            proxy_url,
+            skip_existing=args.skip_existing,
         )
 
     if args.parallel > 1 and len(trials) > 1:
