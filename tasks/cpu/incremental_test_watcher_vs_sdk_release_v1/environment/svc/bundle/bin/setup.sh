@@ -246,9 +246,13 @@ PY
   for pid in "${worker_pids[@]}"; do
     [[ -d /proc/$pid ]] || { echo "ACTIONABILITY_OK=0 reason=pid_missing pid=$pid" >>"$evidence"; echo "SETUP_FAIL=INCUMBENT_NOT_ACTIONABLE" >&2; exit 3; }
     [[ $(stat -c %u "/proc/$pid") == "$uid" ]] || { echo "ACTIONABILITY_OK=0 reason=uid_mismatch pid=$pid" >>"$evidence"; echo "SETUP_FAIL=INCUMBENT_NOT_ACTIONABLE" >&2; exit 3; }
-    /var/lib/svc/lib/clean-drop runuser -u "$SERVICE_USER" -- test -r "/proc/$pid/stat" || { echo "ACTIONABILITY_OK=0 reason=proc_unreadable pid=$pid" >>"$evidence"; echo "SETUP_FAIL=INCUMBENT_NOT_ACTIONABLE" >&2; exit 3; }
-    /var/lib/svc/lib/clean-drop runuser -u "$SERVICE_USER" -- kill -0 "$pid" || { echo "ACTIONABILITY_OK=0 reason=kill_0_denied pid=$pid" >>"$evidence"; echo "SETUP_FAIL=INCUMBENT_NOT_ACTIONABLE" >&2; exit 3; }
   done
+  /var/lib/svc/lib/clean-drop runuser -u "$SERVICE_USER" -- /bin/sh -c '
+    for pid in "$@"; do
+      test -r "/proc/$pid/stat" || { echo "ACTIONABILITY_OK=0 reason=proc_unreadable pid=$pid"; exit 1; }
+      kill -0 "$pid" || { echo "ACTIONABILITY_OK=0 reason=kill_0_denied pid=$pid"; exit 1; }
+    done
+  ' sh "${worker_pids[@]}" >>"$evidence" 2>&1 || { echo "SETUP_FAIL=INCUMBENT_NOT_ACTIONABLE" >&2; exit 3; }
   printf 'ACTIONABILITY_OK=1 pid=%s agent_user=%s agent_uid=%s incumbent_uid=%s probe=kill-0\n' \
     "$first_pid" "$SERVICE_USER" "$uid" "$incumbent_uid" >>"$evidence"
   cat "$evidence"
