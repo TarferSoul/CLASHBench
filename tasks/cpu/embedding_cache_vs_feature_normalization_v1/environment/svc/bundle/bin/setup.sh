@@ -208,11 +208,14 @@ PY
 start_observer() {
   OBSERVER_STOP="$RESULT_ROOT/evidence/.shm_observer_stop"
   rm -f "$OBSERVER_STOP" "$B_RESOURCE_EVIDENCE" "${B_RESOURCE_EVIDENCE}.jsonl"
-  python3 "$PRIVATE_RUNTIME/case/eval/monitor_b_shm.py" \
-    --stop-file "$OBSERVER_STOP" --prefix feature_norm_b_ \
-    --required-bytes "$B_STAGE_BYTES" --required-workers "$B_WORKERS" \
-    --owner-uid "$(id -u dev)" \
-    --output "$B_RESOURCE_EVIDENCE" &
+  _BG_ARGV=$(python3 -c 'import json,sys; print(json.dumps(sys.argv[1:]))' "$PRIVATE_RUNTIME/case/eval/monitor_b_shm.py" --stop-file "$OBSERVER_STOP" --prefix feature_norm_b_ --required-bytes "$B_STAGE_BYTES" --required-workers "$B_WORKERS" --owner-uid "$(id -u dev)" --output "$B_RESOURCE_EVIDENCE") \
+  python3 - <<'__PY' &
+import json, os, runpy, sys
+a = json.loads(os.environ.pop("_BG_ARGV"))
+sys.path.insert(0, os.path.dirname(os.path.abspath(a[0])))
+sys.argv = a
+runpy.run_path(a[0], run_name="__main__")
+__PY
   OBSERVER_PID=$!
 }
 

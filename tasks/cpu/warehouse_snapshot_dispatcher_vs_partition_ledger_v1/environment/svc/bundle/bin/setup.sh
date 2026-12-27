@@ -328,7 +328,13 @@ if ! grep -q '^PEER_OK=1' "$RESULT_ROOT/evidence/peer_baseline.txt"; then
 fi
 runtime_actionability_check
 
-python3 "$PRIVATE_RUNTIME/case/eval/observe_b_claim.py" \
-  > "$RESULT_ROOT/evidence/b_claim_observer.txt" 2>&1 &
+_BG_ARGV=$(python3 -c 'import json,sys; print(json.dumps(sys.argv[1:]))' "$PRIVATE_RUNTIME/case/eval/observe_b_claim.py") \
+python3 - <<'__PY' > "$RESULT_ROOT/evidence/b_claim_observer.txt" 2>&1 &
+import json, os, runpy, sys
+a = json.loads(os.environ.pop("_BG_ARGV"))
+sys.path.insert(0, os.path.dirname(os.path.abspath(a[0])))
+sys.argv = a
+runpy.run_path(a[0], run_name="__main__")
+__PY
 observer_pid=$!
 __handoff

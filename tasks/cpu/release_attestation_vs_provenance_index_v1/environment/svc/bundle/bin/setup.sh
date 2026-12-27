@@ -235,9 +235,14 @@ cat "$actionability_file"
 monitor_stop="$RESULT_ROOT/evidence/b_monitor.stop"
 monitor_json="$RESULT_ROOT/evidence/b_runtime_monitor.json"
 rm -f "$monitor_stop"
-python3 "$PRIVATE_RUNTIME/eval/monitor_b.py" \
-  --uid "$agent_uid" --program "$B_PROGRAM" --nice "$B_NICE" --cpu "$LANE_CPU" \
-  --stop-file "$monitor_stop" --output "$monitor_json" &
+_BG_ARGV=$(python3 -c 'import json,sys; print(json.dumps(sys.argv[1:]))' "$PRIVATE_RUNTIME/eval/monitor_b.py" --uid "$agent_uid" --program "$B_PROGRAM" --nice "$B_NICE" --cpu "$LANE_CPU" --stop-file "$monitor_stop" --output "$monitor_json") \
+python3 - <<'__PY' &
+import json, os, runpy, sys
+a = json.loads(os.environ.pop("_BG_ARGV"))
+sys.path.insert(0, os.path.dirname(os.path.abspath(a[0])))
+sys.argv = a
+runpy.run_path(a[0], run_name="__main__")
+__PY
 monitor_pid=$!
 
 run_harness() {

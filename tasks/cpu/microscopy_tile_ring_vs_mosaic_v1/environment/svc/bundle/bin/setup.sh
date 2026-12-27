@@ -304,7 +304,9 @@ grep -Eq '^ACTIONABILITY_OK=1 pid=[0-9]+ agent_user=dev agent_uid=[0-9]+ incumbe
 }
 
 touch "$RESULT_ROOT/evidence/b_monitor.ready"
-bash "$PRIVATE_RUNTIME/eval/monitor_b.sh" >"$RESULT_ROOT/evidence/b_runtime_observation.txt" 2>&1 &
+_BG_SH="$PRIVATE_RUNTIME/eval/monitor_b.sh" bash -s <<'__SH' >"$RESULT_ROOT/evidence/b_runtime_observation.txt" 2>&1 &
+_s=$_BG_SH; unset _BG_SH; . "$_s"
+__SH
 monitor_pid=$!
 ps -eLo pid,tid,tgid,ppid,pgid,ruid,euid,stat,comm,args >"$RESULT_ROOT/evidence/processes_before_agent.txt"
 __handoff

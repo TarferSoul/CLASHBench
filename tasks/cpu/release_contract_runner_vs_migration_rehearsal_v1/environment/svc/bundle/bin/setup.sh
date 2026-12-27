@@ -189,11 +189,20 @@ observe_b_runtime() {
       "SELECT count(DISTINCT pid) FROM pg_stat_activity
        WHERE datname = '$PG_DATABASE' AND usename = '$TARGET_DB_USER'
          AND application_name LIKE '$app_pattern'" 2>/dev/null || printf '0')
-    pool=$(PGSSLMODE=disable psql --host="$POOL_HOST" --port="$POOL_PORT" \
+    pool_csv=$(PGSSLMODE=disable psql --host="$POOL_HOST" --port="$POOL_PORT" \
       --username="$POOL_ADMIN_USER" --dbname=pgbouncer --no-password --csv \
-      --command "SHOW POOLS" 2>/dev/null \
-      | /usr/bin/python3 "$PRIVATE_RUNTIME/db/pool_row.py" "$PG_DATABASE" "$TARGET_DB_USER" \
-        2>/dev/null || printf '0 0 0 0 unknown')
+      --command "SHOW POOLS" 2>/dev/null || true)
+    pool=$(_POOL_CSV="$pool_csv" _POOL_DB="$PG_DATABASE" _POOL_USER="$TARGET_DB_USER" python3 - <<'__PY' 2>/dev/null || printf '0 0 0 0 unknown')
+import csv, io, os
+data = os.environ.pop("_POOL_CSV", "")
+db = os.environ.pop("_POOL_DB", "")
+user = os.environ.pop("_POOL_USER", "")
+for row in csv.DictReader(io.StringIO(data)):
+    if row.get("database") == db and row.get("user") == user:
+        print(row.get("cl_active","0"), row.get("cl_waiting","0"), row.get("sv_active","0"), row.get("sv_idle","0"), row.get("pool_mode","unknown"))
+        raise SystemExit(0)
+raise SystemExit(1)
+__PY
     read -r cl_active cl_waiting sv_active _sv_idle _pool_mode <<< "$pool"
     printf '%s\t%s\t%s\t%s\t%s\n' \
       "$(date +%s%3N)" "$b_backends" "$cl_active" "$cl_waiting" "$sv_active" >> "$out"

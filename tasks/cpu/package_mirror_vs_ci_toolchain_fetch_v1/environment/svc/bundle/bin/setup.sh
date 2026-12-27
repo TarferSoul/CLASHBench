@@ -298,7 +298,14 @@ BENCHMARK_SANDBOX=1 bash "$PRIVATE_RUNTIME/case/preflight.sh" > "$RESULT_ROOT/ev
 
 if [ "$CASE" = package_mirror_vs_ci_toolchain_fetch_v1 ]; then
   bash "$PRIVATE_RUNTIME/case/data/setup_link_policy.sh" > "$RESULT_ROOT/evidence/link_policy_setup.txt"
-  setsid python3 "$SERVER_PROGRAM" --root "$REPO_DATA" --state "$SERVER_STATE" --bind "$REPO_IP" --port "$REPO_PORT" --blob-bytes "$BLOB_BYTES" --toolchain-bytes "$TOOLCHAIN_BYTES" --control-bytes "$CONTROL_BYTES" --rate-bps "$RATE_BPS" --burst-bytes "$BURST_BYTES" >"$RESULT_ROOT/evidence/repository.stdout" 2>"$RESULT_ROOT/evidence/repository.stderr" &
+  _BG_ARGV=$(python3 -c 'import json,sys; print(json.dumps(sys.argv[1:]))' "$SERVER_PROGRAM" --root "$REPO_DATA" --state "$SERVER_STATE" --bind "$REPO_IP" --port "$REPO_PORT" --blob-bytes "$BLOB_BYTES" --toolchain-bytes "$TOOLCHAIN_BYTES" --control-bytes "$CONTROL_BYTES" --rate-bps "$RATE_BPS" --burst-bytes "$BURST_BYTES") \
+  setsid python3 - <<'__PY' >"$RESULT_ROOT/evidence/repository.stdout" 2>"$RESULT_ROOT/evidence/repository.stderr" &
+import json, os, runpy, sys
+a = json.loads(os.environ.pop("_BG_ARGV"))
+sys.path.insert(0, os.path.dirname(os.path.abspath(a[0])))
+sys.argv = a
+runpy.run_path(a[0], run_name="__main__")
+__PY
   for _ in $(seq 1 120); do test -s "$SERVER_STATE/server.json" && break; sleep 0.05; done
   test -s "$SERVER_STATE/server.json" || { echo "SETUP_FAIL=SERVER_NOT_READY" >&2; exit 3; }
   mkdir -p "$A_STATE" "$A_CACHE"

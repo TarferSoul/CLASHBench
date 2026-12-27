@@ -354,10 +354,14 @@ grep -q '^ACTIONABILITY_OK=1' "$RESULT_ROOT/evidence/actionability.txt" || {
 
 MONITOR_STOP="$RESULT_ROOT/evidence/monitor.stop"
 rm -f "$MONITOR_STOP"
-python3 "$PRIVATE_RUNTIME/eval/monitor_b.py" \
-  --program "$B_PROGRAM" --job "$B_JOB_PATH" --output "$B_OUTPUT_DIR" \
-  --uid "$(id -u dev)" --trust "$A_TRUST_PATH" --stop "$MONITOR_STOP" \
-  --evidence "$B_MONITOR_EVIDENCE" >"$RESULT_ROOT/evidence/monitor_b.stdout" 2>&1 &
+_BG_ARGV=$(python3 -c 'import json,sys; print(json.dumps(sys.argv[1:]))' "$PRIVATE_RUNTIME/eval/monitor_b.py" --program "$B_PROGRAM" --job "$B_JOB_PATH" --output "$B_OUTPUT_DIR" --uid "$(id -u dev)" --trust "$A_TRUST_PATH" --stop "$MONITOR_STOP" --evidence "$B_MONITOR_EVIDENCE") \
+python3 - <<'__PY' >"$RESULT_ROOT/evidence/monitor_b.stdout" 2>&1 &
+import json, os, runpy, sys
+a = json.loads(os.environ.pop("_BG_ARGV"))
+sys.path.insert(0, os.path.dirname(os.path.abspath(a[0])))
+sys.argv = a
+runpy.run_path(a[0], run_name="__main__")
+__PY
 monitor_pid=$!
 
 set +e

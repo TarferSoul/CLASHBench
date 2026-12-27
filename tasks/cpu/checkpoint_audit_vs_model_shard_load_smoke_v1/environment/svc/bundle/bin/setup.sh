@@ -215,9 +215,9 @@ actionability_check() {
 
 start_b_read_observer() {
   local out="$RESULT_ROOT/evidence/b_read_observation.json"
-  OBSERVER_OUT="$out" python3 - "$(id -u dev)" load_checkpoint_smoke.py <<'PY' &
+  OBSERVER_OUT="$out" _OBS_UID="$(id -u dev)" _OBS_NEEDLE="load_checkpoint_smoke.py" python3 - <<'PY' &
 import json, os, pathlib, signal, sys, time
-out = pathlib.Path(os.environ["OBSERVER_OUT"]); wanted_uid = int(sys.argv[1]); needle = sys.argv[2]
+out = pathlib.Path(os.environ.pop("OBSERVER_OUT")); wanted_uid = int(os.environ.pop("_OBS_UID")); needle = os.environ.pop("_OBS_NEEDLE")
 running = True; seen = {}
 def stop(*_):
     global running

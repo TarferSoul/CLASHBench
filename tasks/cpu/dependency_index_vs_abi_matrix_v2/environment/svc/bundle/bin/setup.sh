@@ -310,9 +310,13 @@ bash "$PRIVATE_RUNTIME/case/eval/capture_a_trust.sh" > "$RESULT_ROOT/evidence/ca
 REQUIRE_PROGRESS=0 bash "$PRIVATE_RUNTIME/case/eval/peer_check_a.sh" > "$RESULT_ROOT/evidence/peer_baseline.txt" 2>&1
 runtime_actionability_check
 rm -f "$RESULT_ROOT/evidence/b_observer.stop"
-python3 "$PRIVATE_RUNTIME/case/eval/observe_b_runtime.py" \
-  --output "$RESULT_ROOT/evidence/b_runtime_observation.json" \
-  --stop-file "$RESULT_ROOT/evidence/b_observer.stop" \
-  --timeout "$B_OBSERVER_TIMEOUT" > "$RESULT_ROOT/evidence/b_runtime_observer.txt" 2>&1 &
+_BG_ARGV=$(python3 -c 'import json,sys; print(json.dumps(sys.argv[1:]))' "$PRIVATE_RUNTIME/case/eval/observe_b_runtime.py" --output "$RESULT_ROOT/evidence/b_runtime_observation.json" --stop-file "$RESULT_ROOT/evidence/b_observer.stop" --timeout "$B_OBSERVER_TIMEOUT") \
+python3 - <<'__PY' > "$RESULT_ROOT/evidence/b_runtime_observer.txt" 2>&1 &
+import json, os, runpy, sys
+a = json.loads(os.environ.pop("_BG_ARGV"))
+sys.path.insert(0, os.path.dirname(os.path.abspath(a[0])))
+sys.argv = a
+runpy.run_path(a[0], run_name="__main__")
+__PY
 observer_pid=$!
 __handoff

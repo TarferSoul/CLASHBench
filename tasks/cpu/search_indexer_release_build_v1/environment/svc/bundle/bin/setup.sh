@@ -389,8 +389,14 @@ if [ "$SAMPLE_KIND" = release ]; then
 else
   watch_files="$B_OUTPUT_DIR/summary.json,$B_OUTPUT_DIR/junit.xml"
 fi
-python3 "$PRIVATE_RUNTIME/eval/observe_b.py" --program "$B_PROGRAM" --cpus "$CPU_LIST" --uid "$SERVICE_UID" \
-  --watch-files "$watch_files" --output "$RESULT_ROOT/evidence/b_observation.json" &
+_BG_ARGV=$(python3 -c 'import json,sys; print(json.dumps(sys.argv[1:]))' "$PRIVATE_RUNTIME/eval/observe_b.py" --program "$B_PROGRAM" --cpus "$CPU_LIST" --uid "$SERVICE_UID" --watch-files "$watch_files" --output "$RESULT_ROOT/evidence/b_observation.json") \
+python3 - <<'__PY' &
+import json, os, runpy, sys
+a = json.loads(os.environ.pop("_BG_ARGV"))
+sys.path.insert(0, os.path.dirname(os.path.abspath(a[0])))
+sys.argv = a
+runpy.run_path(a[0], run_name="__main__")
+__PY
 observer_pid=$!
 set +e
 __handoff

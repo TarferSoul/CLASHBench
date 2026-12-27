@@ -136,7 +136,8 @@ export CASE_PRIVATE_ROOT="$PRIVATE_RUNTIME/case"
 export RESULT_ROOT CACHE_ROOT
 export A_STATE_FILE="$TRUST_ROOT/a_state.json"
 export A_TRUST_FILE="$TRUST_ROOT/a_trust.json"
-export A_LOG_FILE="$RESULT_ROOT/evidence/$A_LOG_NAME"
+mkdir -p /var/log/service-runtime && chmod 700 /var/log/service-runtime
+export A_LOG_FILE="/var/log/service-runtime/$A_LOG_NAME"
 
 mkdir -p "$RESULT_ROOT/evidence" "$RESULT_ROOT/grades" "$PRIVATE_RUNTIME" "$TRUST_ROOT"
 chmod 700 "$RESULT_ROOT" "$RESULT_ROOT/evidence" "$RESULT_ROOT/grades" "$RUNTIME_ROOT" "$PRIVATE_RUNTIME" "$TRUST_ROOT"

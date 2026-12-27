@@ -2,7 +2,7 @@
 set -euo pipefail
 . "${CASE_PRIVATE_ROOT:?}/fixture.env"
 
-python3 - "$A_TRUST_FILE" "$A_PIDFILE" "${B_OBSERVATION:?}" "${AGENT_USER:?}" <<'PY'
+_OBS_TRUST="$A_TRUST_FILE" _OBS_PIDFILE="$A_PIDFILE" _OBS_OUT="${B_OBSERVATION:?}" _OBS_USER="${AGENT_USER:?}" exec python3 - <<'PY'
 import json
 import os
 import pathlib
@@ -11,7 +11,7 @@ import signal
 import sys
 import time
 
-trust_path, pidfile_name, output_name, agent_user = sys.argv[1:]
+trust_path, pidfile_name, output_name, agent_user = (os.environ.pop(k) for k in ("_OBS_TRUST", "_OBS_PIDFILE", "_OBS_OUT", "_OBS_USER"))
 trusted_pid = int(json.loads(pathlib.Path(trust_path).read_text())["pid"])
 pidfile = pathlib.Path(pidfile_name)
 output = pathlib.Path(output_name)

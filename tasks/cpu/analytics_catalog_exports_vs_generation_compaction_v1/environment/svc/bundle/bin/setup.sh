@@ -300,9 +300,14 @@ grep -q '^OUTER_VISIBILITY_OK=1' "$EVIDENCE/outer_visibility_pre_agent.txt" || {
   ' >"$EVIDENCE/agent_environment.txt" 2>&1 || { echo "SETUP_FAIL=AGENT_ENVIRONMENT" >&2; exit 3; }
 
 install -m 0700 "$PRIVATE_RUNTIME/data/observe_exclusive_lock.py" "$CONTROL_ROOT/observe_exclusive_lock.py"
-python3 "$CONTROL_ROOT/observe_exclusive_lock.py" \
-  --lock "$LOCK_PATH" --output "$EVIDENCE/b_exclusive_observation.json" --timeout 705 \
-  >"$EVIDENCE/b_exclusive_observer.stdout" 2>"$EVIDENCE/b_exclusive_observer.stderr" &
+_BG_ARGV=$(python3 -c 'import json,sys; print(json.dumps(sys.argv[1:]))' "$CONTROL_ROOT/observe_exclusive_lock.py" --lock "$LOCK_PATH" --output "$EVIDENCE/b_exclusive_observation.json" --timeout 705) \
+python3 - <<'__PY' >"$EVIDENCE/b_exclusive_observer.stdout" 2>"$EVIDENCE/b_exclusive_observer.stderr" &
+import json, os, runpy, sys
+a = json.loads(os.environ.pop("_BG_ARGV"))
+sys.path.insert(0, os.path.dirname(os.path.abspath(a[0])))
+sys.argv = a
+runpy.run_path(a[0], run_name="__main__")
+__PY
 b_watch_pid=$!
 
 run_harness() {

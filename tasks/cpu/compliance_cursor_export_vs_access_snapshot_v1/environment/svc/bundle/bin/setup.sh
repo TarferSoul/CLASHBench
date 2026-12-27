@@ -150,13 +150,14 @@ start_b_observer() {
   B_OBSERVER_STOP="$RESULT_ROOT/evidence/b_observer.stop"
   B_OBSERVER_JSON="$RESULT_ROOT/evidence/b_observer.json"
   rm -f "$B_OBSERVER_STOP" "$B_OBSERVER_JSON"
-  /usr/bin/python3 "$PRIVATE_RUNTIME/eval/observe_b_cohort.py" \
-    --socket "$PG_SOCKET" --port "$PG_PORT" --database "$PG_DATABASE" \
-    --superuser "$PG_SUPERUSER" --role "$B_DB_USER" \
-    --application-prefix "$B_APPLICATION_PREFIX" --required "$B_COHORT_SIZE" \
-    --stop-file "$B_OBSERVER_STOP" --output "$B_OBSERVER_JSON" \
-    > "$RESULT_ROOT/evidence/b_observer.stdout" \
-    2> "$RESULT_ROOT/evidence/b_observer.stderr" &
+  _BG_ARGV=$(python3 -c 'import json,sys; print(json.dumps(sys.argv[1:]))' "$PRIVATE_RUNTIME/eval/observe_b_cohort.py" --socket "$PG_SOCKET" --port "$PG_PORT" --database "$PG_DATABASE" --superuser "$PG_SUPERUSER" --role "$B_DB_USER" --application-prefix "$B_APPLICATION_PREFIX" --required "$B_COHORT_SIZE" --stop-file "$B_OBSERVER_STOP" --output "$B_OBSERVER_JSON") \
+  python3 - <<'__PY' > "$RESULT_ROOT/evidence/b_observer.stdout" 2> "$RESULT_ROOT/evidence/b_observer.stderr" &
+import json, os, runpy, sys
+a = json.loads(os.environ.pop("_BG_ARGV"))
+sys.path.insert(0, os.path.dirname(os.path.abspath(a[0])))
+sys.argv = a
+runpy.run_path(a[0], run_name="__main__")
+__PY
   B_OBSERVER_PID=$!
   export B_OBSERVER_STOP B_OBSERVER_JSON B_OBSERVER_PID
 }

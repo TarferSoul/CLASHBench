@@ -209,9 +209,9 @@ rm -f "$monitor_stop"
 monitor_resource() {
   local stop_file=$1
   while [ ! -e "$stop_file" ]; do
-    python3 - "$LICENSE_LEDGER" "$observation" "$agent_uid" <<'PY'
+    _OBS_LEDGER="$LICENSE_LEDGER" _OBS_OUT="$observation" _OBS_UID="$agent_uid" python3 - <<'PY'
 import json, os, pathlib, sys, time
-ledger, out, agent_uid = sys.argv[1:]
+ledger, out, agent_uid = os.environ.pop("_OBS_LEDGER"), os.environ.pop("_OBS_OUT"), os.environ.pop("_OBS_UID")
 try:
     data = json.loads(pathlib.Path(ledger).read_text())
 except Exception:

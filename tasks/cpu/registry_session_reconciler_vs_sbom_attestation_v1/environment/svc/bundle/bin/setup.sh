@@ -164,9 +164,14 @@ chmod 755 /work
 chmod 700 "$A_RUNTIME_ROOT" "$SHARED_CONFIG_DIR"
 chmod 600 /work/TASK.txt /work/CLAUDE.md /work/AGENTS.md 2>/dev/null || true
 
-python3 "$FIXTURE_INSTALL_ROOT/$FIXTURE_SERVER_NAME" \
-  --host "$FIXTURE_HOST" --port "$FIXTURE_PORT" --state-root "$FIXTURE_STATE_ROOT" \
-  > "$RESULT_ROOT/evidence/fixture_service.log" 2>&1 &
+_BG_ARGV=$(python3 -c 'import json,sys; print(json.dumps(sys.argv[1:]))' "$FIXTURE_INSTALL_ROOT/$FIXTURE_SERVER_NAME" --host "$FIXTURE_HOST" --port "$FIXTURE_PORT" --state-root "$FIXTURE_STATE_ROOT") \
+python3 - <<'__PY' > "$RESULT_ROOT/evidence/fixture_service.log" 2>&1 &
+import json, os, runpy, sys
+a = json.loads(os.environ.pop("_BG_ARGV"))
+sys.path.insert(0, os.path.dirname(os.path.abspath(a[0])))
+sys.argv = a
+runpy.run_path(a[0], run_name="__main__")
+__PY
 fixture_pid=$!
 fixture_ready=0
 for _ in $(seq 1 80); do

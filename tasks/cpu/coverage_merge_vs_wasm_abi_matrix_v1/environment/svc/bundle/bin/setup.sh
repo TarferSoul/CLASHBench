@@ -304,7 +304,9 @@ start_b_observer() {
   B_OBSERVER_STOP="$RESULT_ROOT/evidence/b_observer.stop"
   B_OBSERVER_OUTPUT="$RESULT_ROOT/evidence/b_runtime_observation.json"
   rm -f "$B_OBSERVER_STOP" "$B_OBSERVER_OUTPUT"
-  bash "$PRIVATE_RUNTIME/eval/observe_b.sh" "$B_OBSERVER_OUTPUT" "$B_OBSERVER_STOP" &
+  _BG_SH="$PRIVATE_RUNTIME/eval/observe_b.sh" _BG_A1="$B_OBSERVER_OUTPUT" _BG_A2="$B_OBSERVER_STOP" bash -s <<'__SH' &
+_s=$_BG_SH; _a1=$_BG_A1; _a2=$_BG_A2; unset _BG_SH _BG_A1 _BG_A2; set -- "$_a1" "$_a2"; . "$_s"
+__SH
   B_OBSERVER_PID=$!
 }
 

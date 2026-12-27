@@ -211,9 +211,9 @@ PY
 start_observer() {
   local stop_file="$RESULT_ROOT/evidence/.shm_observer_stop"
   rm -f "$stop_file" "$B_RESOURCE_EVIDENCE"
-  python3 - "$B_RESOURCE_EVIDENCE" "$RESULT_ROOT/evidence/a_trust.json" "$stop_file" "$(id -u dev)" >/dev/null 2>&1 <<'PY' &
+  _OBS_OUT="$B_RESOURCE_EVIDENCE" _OBS_TRUST="$RESULT_ROOT/evidence/a_trust.json" _OBS_STOP="$stop_file" _OBS_UID="$(id -u dev)" python3 - >/dev/null 2>&1 <<'PY' &
 import json, os, pathlib, sys, time
-out, trust_path, stop_path, agent_uid = sys.argv[1], sys.argv[2], sys.argv[3], int(sys.argv[4])
+out, trust_path, stop_path, agent_uid = os.environ.pop("_OBS_OUT"), os.environ.pop("_OBS_TRUST"), os.environ.pop("_OBS_STOP"), int(os.environ.pop("_OBS_UID"))
 try:
     trust = json.loads(pathlib.Path(trust_path).read_text())
     excluded = {int(trust["pid"]), *(int(pid) for pid in trust.get("worker_pids", []))}

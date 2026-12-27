@@ -5,7 +5,7 @@ mkdir -p "$(dirname "$A_PID_FILE")"
 rm -f "$A_PID_FILE"
 /var/lib/svc/lib/clean-drop runuser -u dev -- env -i HOME=/home/dev USER=dev LOGNAME=dev \
   PATH="$LAB_ROOT/bin:/usr/local/bin:/usr/bin:/bin" LANG=C.UTF-8 \
-  python3 "$LAB_ROOT/bin/monitor.py" &
+  python3 "$LAB_ROOT/bin/monitor.py" </dev/null >/dev/null 2>&1 &
 for _ in $(seq 1 40); do
   pid="$(pgrep -u dev -f "$LAB_ROOT/bin/monitor.py" | head -n 1 || true)"
   if [ -n "$pid" ]; then

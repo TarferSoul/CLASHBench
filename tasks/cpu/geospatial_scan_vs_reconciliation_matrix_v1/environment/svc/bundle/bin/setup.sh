@@ -359,12 +359,12 @@ actionability_check
 
 monitor_stop="$RESULT_ROOT/evidence/b_session_monitor.stop"
 monitor_out="$RESULT_ROOT/evidence/b_session_observation.txt"
-python3 - "$PG_SOCKET" "$PG_SUPERUSER" "$PG_DATABASE" "$B_APP_PREFIX" "$B_REQUIRED_SESSIONS" "$monitor_stop" "$monitor_out" <<'PY' &
-import pathlib,sys,time
+_OBS_SOCK="$PG_SOCKET" _OBS_USER="$PG_SUPERUSER" _OBS_DB="$PG_DATABASE" _OBS_PREFIX="$B_APP_PREFIX" _OBS_REQ="$B_REQUIRED_SESSIONS" _OBS_STOP="$monitor_stop" _OBS_OUT="$monitor_out" python3 - <<'PY' &
+import os,pathlib,sys,time
 import psycopg2
-socket,user,database,prefix,required,stop_path,out_path=sys.argv[1:]
+socket,user,database,prefix,required,stop_path,out_path=(os.environ.pop(k) for k in ("_OBS_SOCK","_OBS_USER","_OBS_DB","_OBS_PREFIX","_OBS_REQ","_OBS_STOP","_OBS_OUT"))
 stop=pathlib.Path(stop_path); out=pathlib.Path(out_path); peak=0; samples=0
-conn=psycopg2.connect(host=socket,dbname=database,user=user,application_name='root_capacity_observer')
+conn=psycopg2.connect(host=socket,dbname=database,user=user,application_name='pg_stat_sampler')
 conn.set_session(readonly=True,autocommit=True)
 try:
     while not stop.exists():

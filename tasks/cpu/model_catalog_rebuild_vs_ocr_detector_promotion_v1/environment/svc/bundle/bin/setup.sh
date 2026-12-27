@@ -306,7 +306,8 @@ run_peer_check_bounded "$RESULT_ROOT/evidence/peer_baseline.txt" baseline || tru
 grep -q '^PEER_OK=1 ' "$RESULT_ROOT/evidence/peer_baseline.txt" || { echo "SETUP_FAIL=INCUMBENT_BASELINE_UNHEALTHY" >&2; exit 3; }
 check_actionability
 
-RESULT_ROOT="$RESULT_ROOT" bash "$PRIVATE_RUNTIME/case/eval/observe_b_lease.sh" \
-  > "$RESULT_ROOT/evidence/b_lease_observer.txt" 2>&1 &
+_BG_SH="$PRIVATE_RUNTIME/case/eval/observe_b_lease.sh" RESULT_ROOT="$RESULT_ROOT" bash -s <<'__SH' > "$RESULT_ROOT/evidence/b_lease_observer.txt" 2>&1 &
+_s=$_BG_SH; unset _BG_SH; . "$_s"
+__SH
 observer_pid=$!
 __handoff

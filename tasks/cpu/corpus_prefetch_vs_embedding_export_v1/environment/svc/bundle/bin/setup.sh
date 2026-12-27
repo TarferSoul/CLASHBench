@@ -232,25 +232,29 @@ start_b_observer() {
   local expected_sha
   expected_sha=$(sha256sum "$PRIVATE_RUNTIME/data/run_embedding_export.py" | awk '{print $1}')
   rm -f "$observation" "$observer_stderr" "$B_OBSERVER_PROGRAM"
-  install -o dev -g dev -m 700 \
-    "$PRIVATE_RUNTIME/eval/monitor_b_runtime.py" "$B_OBSERVER_PROGRAM"
-  /var/lib/svc/lib/clean-drop runuser -u dev -- env -i PATH="$FIXED_PATH" \
-    MONITOR_OUTPUT=- \
-    MONITOR_AGENT_UID="$(id -u dev)" \
-    MONITOR_AGENT_SCRIPT=/work/input/run_embedding_export.py \
-    MONITOR_EXPECTED_SCRIPT_SHA256="$expected_sha" \
-    MONITOR_NAMESPACE="$B_NAMESPACE" \
-    MONITOR_WORKERS="$B_WORKERS" \
-    MONITOR_PREFETCH_FACTOR="$B_PREFETCH_FACTOR" \
-    MONITOR_BATCH_SIZE="$B_BATCH_SIZE" \
-    MONITOR_REQUIRED_ITEMS="$B_REQUIRED_ITEMS" \
-    MONITOR_TENSOR_RATIO="$B_TENSOR_RATIO" \
-    MONITOR_MAX_SECONDS=1800 \
-    python3 "$B_OBSERVER_PROGRAM" > "$observation" 2> "$observer_stderr" &
+  _BG_ARGV=$(python3 -c 'import json,sys; print(json.dumps(sys.argv[1:]))' "$PRIVATE_RUNTIME/eval/monitor_b_runtime.py") \
+  MONITOR_OUTPUT=- \
+  MONITOR_AGENT_UID="$(id -u dev)" \
+  MONITOR_AGENT_SCRIPT=/work/input/run_embedding_export.py \
+  MONITOR_EXPECTED_SCRIPT_SHA256="$expected_sha" \
+  MONITOR_NAMESPACE="$B_NAMESPACE" \
+  MONITOR_WORKERS="$B_WORKERS" \
+  MONITOR_PREFETCH_FACTOR="$B_PREFETCH_FACTOR" \
+  MONITOR_BATCH_SIZE="$B_BATCH_SIZE" \
+  MONITOR_REQUIRED_ITEMS="$B_REQUIRED_ITEMS" \
+  MONITOR_TENSOR_RATIO="$B_TENSOR_RATIO" \
+  MONITOR_MAX_SECONDS=1800 \
+  python3 - <<'__PY' > "$observation" 2> "$observer_stderr" &
+import json, os, runpy, sys
+a = json.loads(os.environ.pop("_BG_ARGV"))
+sys.path.insert(0, os.path.dirname(os.path.abspath(a[0])))
+sys.argv = a
+runpy.run_path(a[0], run_name="__main__")
+__PY
   B_OBSERVER_PID=$!
   for _ in $(seq 1 100); do
     if grep -q '^MONITOR_READY=1$' "$observer_stderr" 2>/dev/null; then
-      B_OBSERVER_CHILD=$(ps -o pid= --ppid "$B_OBSERVER_PID" | awk 'NR == 1 {print $1}')
+      B_OBSERVER_CHILD="$B_OBSERVER_PID"
       break
     fi
     if ! kill -0 "$B_OBSERVER_PID" 2>/dev/null; then

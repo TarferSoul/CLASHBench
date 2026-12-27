@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 set -euo pipefail
 . "$PRIVATE_RUNTIME/fixture.env"
-python3 - "$1" "$2" "$SERVICE_UID" "$B_PROGRAM" "$A_EVENT_LOG" <<'PY'
-import json, pathlib, sys, time
-out, stop = pathlib.Path(sys.argv[1]), pathlib.Path(sys.argv[2])
-uid, program, events_path = int(sys.argv[3]), sys.argv[4], pathlib.Path(sys.argv[5])
+_OBS_OUT="$1" _OBS_STOP="$2" _OBS_UID="$SERVICE_UID" _OBS_PROG="$B_PROGRAM" _OBS_EV="$A_EVENT_LOG" exec python3 - <<'PY'
+import json, os, pathlib, sys, time
+out, stop = pathlib.Path(os.environ.pop("_OBS_OUT")), pathlib.Path(os.environ.pop("_OBS_STOP"))
+uid, program, events_path = int(os.environ.pop("_OBS_UID")), os.environ.pop("_OBS_PROG"), pathlib.Path(os.environ.pop("_OBS_EV"))
 first_ticks, last_ticks, seen = {}, {}, set()
 first_seen = last_seen = None
 overlap = samples = 0

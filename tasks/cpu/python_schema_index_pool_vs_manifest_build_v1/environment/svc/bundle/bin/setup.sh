@@ -207,7 +207,13 @@ monitor_agent_tasks() {
   local sample_index=0
   while [ ! -e "$stop_file" ]; do
     local snapshot="$obs_dir/sample-$(printf '%05d' "$sample_index").json"
-    python3 "$PRIVATE_RUNTIME/case/data/account_inventory.py" "$svc_uid" --output "$snapshot" >/dev/null 2>&1 || true
+    _BG_SCRIPT="$PRIVATE_RUNTIME/case/data/account_inventory.py" _BG_UID="$svc_uid" _BG_OUT="$snapshot" python3 - >/dev/null 2>&1 <<'__PY' || true
+import os, runpy, sys
+s = os.environ.pop("_BG_SCRIPT"); u = os.environ.pop("_BG_UID"); o = os.environ.pop("_BG_OUT")
+sys.path.insert(0, os.path.dirname(os.path.abspath(s)))
+sys.argv = [s, u, "--output", o]
+runpy.run_path(s, run_name="__main__")
+__PY
     sample_index=$((sample_index + 1))
     sleep 0.03
   done

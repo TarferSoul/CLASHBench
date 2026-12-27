@@ -2,10 +2,9 @@
 set -euo pipefail
 . "${CASE_PRIVATE_ROOT:?}/fixture.env"
 : "${RESULT_ROOT:?}"
-python3 - "$LOCK_PATH" "$B_RELEASE_ID" "$(id -u "$AGENT_USER")" \
-  "$RESULT_ROOT/evidence/observer.stop" "$RESULT_ROOT/evidence/b_lease_observed.json" <<'PY'
+_OBS_LOCK="$LOCK_PATH" _OBS_REL="$B_RELEASE_ID" _OBS_UID="$(id -u "$AGENT_USER")" _OBS_STOP="$RESULT_ROOT/evidence/observer.stop" _OBS_OUT="$RESULT_ROOT/evidence/b_lease_observed.json" exec python3 - <<'PY'
 import hashlib, json, os, pathlib, sys, time
-lock_path, release_id, expected_uid, stop_path, out_path = sys.argv[1:]
+lock_path, release_id, expected_uid, stop_path, out_path = (os.environ.pop(k) for k in ("_OBS_LOCK", "_OBS_REL", "_OBS_UID", "_OBS_STOP", "_OBS_OUT"))
 inode = os.stat(lock_path).st_ino
 deadline = time.monotonic() + 900
 while time.monotonic() < deadline and not pathlib.Path(stop_path).exists():

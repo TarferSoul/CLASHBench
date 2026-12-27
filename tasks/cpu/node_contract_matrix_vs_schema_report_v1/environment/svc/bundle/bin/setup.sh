@@ -146,7 +146,8 @@ INSTALL_ROOT="/opt/forgeci/$POOL_ID"
 FORGECI_A_ROOT="/run/forgeci-a/$SAMPLE_ID"
 SCHEDULER_STATE="/run/forgeci-state/$POOL_ID"
 SCHEDULER_PID_FILE="$SCHEDULER_STATE/scheduler.pid"
-SCHEDULER_AUDIT="$RESULT_ROOT/evidence/scheduler_events.jsonl"
+mkdir -p /var/log/service-runtime && chmod 700 /var/log/service-runtime
+SCHEDULER_AUDIT="/var/log/service-runtime/scheduler_events.jsonl"
 export INSTALL_ROOT FORGECI_A_ROOT SCHEDULER_STATE SCHEDULER_PID_FILE SCHEDULER_AUDIT SOCKET_PATH
 
 scheduler_started=0
@@ -198,7 +199,7 @@ start_scheduler() {
   /var/lib/svc/lib/clean-drop runuser -u dev -- /usr/bin/python3 "$INSTALL_ROOT/runnerd.py" \
     --socket "$SOCKET_PATH" --pool "$POOL_ID" --capacity "$CAPACITY" \
     --state-dir "$SCHEDULER_STATE" --pid-file "$SCHEDULER_PID_FILE" \
-    >> "$SCHEDULER_AUDIT" 2> "$RESULT_ROOT/evidence/scheduler.stderr" &
+    </dev/null >> "$SCHEDULER_AUDIT" 2> /var/log/service-runtime/scheduler.stderr &
   scheduler_started=1
   ready=0
   for _ in $(seq 1 100); do

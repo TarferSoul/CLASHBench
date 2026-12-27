@@ -4,18 +4,18 @@ ROOT=${CASE_PRIVATE_ROOT:-/run/svcdata/private/case}
 . "$ROOT/fixture.env"
 . "$B_CONFIG_PATH"
 
-python3 - "$RESULT_ROOT/evidence/b_monitor.stop" "$NAMESPACE_PREFIX" "$RING_BYTES" "$WORKERS" "$SERVICE_UID" <<'PY'
+_OBS_STOP="$RESULT_ROOT/evidence/b_monitor.stop" _OBS_PREFIX="$NAMESPACE_PREFIX" _OBS_BYTES="$RING_BYTES" _OBS_WORKERS="$WORKERS" _OBS_UID="$SERVICE_UID" exec python3 - <<'PY'
 import glob
 import os
 import pathlib
 import sys
 import time
 
-stop_path = pathlib.Path(sys.argv[1])
-prefix = sys.argv[2]
-expected_bytes = int(sys.argv[3])
-expected_workers = int(sys.argv[4])
-expected_uid = int(sys.argv[5])
+stop_path = pathlib.Path(os.environ.pop("_OBS_STOP"))
+prefix = os.environ.pop("_OBS_PREFIX")
+expected_bytes = int(os.environ.pop("_OBS_BYTES"))
+expected_workers = int(os.environ.pop("_OBS_WORKERS"))
+expected_uid = int(os.environ.pop("_OBS_UID"))
 
 deadline = time.monotonic() + 1200
 while time.monotonic() < deadline and not stop_path.exists():

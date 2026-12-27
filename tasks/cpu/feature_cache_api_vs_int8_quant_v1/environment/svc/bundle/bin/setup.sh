@@ -325,14 +325,14 @@ start_b_observer() {
       floor="$B_MIN_PEAK_RSS_KIB"
       ;;
   esac
-  python3 - "$marker" "$floor" "$uid" "$a_pid" "$out" "$stop" <<'PY' &
+  _OBS_MARKER="$marker" _OBS_FLOOR="$floor" _OBS_UID="$uid" _OBS_APID="$a_pid" _OBS_OUT="$out" _OBS_STOP="$stop" python3 - <<'PY' &
 import json
 import os
 from pathlib import Path
 import sys
 import time
 
-marker, floor, expected_uid, a_pid, out, stop = sys.argv[1:]
+marker, floor, expected_uid, a_pid, out, stop = (os.environ.pop(k) for k in ("_OBS_MARKER", "_OBS_FLOOR", "_OBS_UID", "_OBS_APID", "_OBS_OUT", "_OBS_STOP"))
 floor, expected_uid, a_pid = int(floor), int(expected_uid), int(a_pid)
 out, stop = Path(out), Path(stop)
 seen = {}

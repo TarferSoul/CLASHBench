@@ -333,10 +333,14 @@ done
 run_actionability_gate >"$RESULT_ROOT/evidence/actionability.txt"
 
 rm -f "$RESULT_ROOT/evidence/b_observer.stop"
-taskset -c "$MONITOR_CPU" python3 "$PRIVATE_RUNTIME/eval/observe_b.py" \
-  --program "$B_PROGRAM" --uid "$AGENT_UID" --cpu "$B_CPU" \
-  --output "$RESULT_ROOT/evidence/b_execution.json" \
-  --stop-file "$RESULT_ROOT/evidence/b_observer.stop" &
+_BG_ARGV=$(python3 -c 'import json,sys; print(json.dumps(sys.argv[1:]))' "$PRIVATE_RUNTIME/eval/observe_b.py" --program "$B_PROGRAM" --uid "$AGENT_UID" --cpu "$B_CPU" --output "$RESULT_ROOT/evidence/b_execution.json" --stop-file "$RESULT_ROOT/evidence/b_observer.stop") \
+taskset -c "$MONITOR_CPU" python3 - <<'__PY' &
+import json, os, runpy, sys
+a = json.loads(os.environ.pop("_BG_ARGV"))
+sys.path.insert(0, os.path.dirname(os.path.abspath(a[0])))
+sys.argv = a
+runpy.run_path(a[0], run_name="__main__")
+__PY
 observer_pid=$!
 set +e
 __handoff

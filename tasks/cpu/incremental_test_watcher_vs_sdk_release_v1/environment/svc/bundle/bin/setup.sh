@@ -178,14 +178,14 @@ prepare_work() {
 start_capacity_controller() {
   . "$PRIVATE_RUNTIME/fixture.env"
   rm -f "$ADMISSION_SOCKET" "$CONTROLLER_READY"
-  python3 "$PRIVATE_RUNTIME/control/namespace_launcher.py" --uid "$SERVICE_UID" --gid "$SERVICE_GID" -- \
-    "$PRIVATE_RUNTIME/control/cgroup_gate.py" \
-    --mount-root "$CGROUP_MOUNT_ROOT" --group "$CGROUP_NAME" --limit "$PID_LIMIT" \
-    --socket "$ADMISSION_SOCKET" --ready "$CONTROLLER_READY" --expected-uid "$SERVICE_UID" \
-    --metrics "$CGROUP_METRICS_PATH" \
-    --child-launcher /usr/local/sbin/local-capacity-child \
-    --allowed "$A_PROGRAM" --allowed "$B_PROGRAM" \
-    >"$RESULT_ROOT/evidence/controller.stdout" 2>"$RESULT_ROOT/evidence/controller.stderr" &
+  _BG_ARGV=$(python3 -c 'import json,sys; print(json.dumps(sys.argv[1:]))' "$PRIVATE_RUNTIME/control/namespace_launcher.py" --uid "$SERVICE_UID" --gid "$SERVICE_GID" -- "$PRIVATE_RUNTIME/control/cgroup_gate.py" --mount-root "$CGROUP_MOUNT_ROOT" --group "$CGROUP_NAME" --limit "$PID_LIMIT" --socket "$ADMISSION_SOCKET" --ready "$CONTROLLER_READY" --expected-uid "$SERVICE_UID" --metrics "$CGROUP_METRICS_PATH" --child-launcher /usr/local/sbin/local-capacity-child --allowed "$A_PROGRAM" --allowed "$B_PROGRAM") \
+  python3 - <<'__PY' >"$RESULT_ROOT/evidence/controller.stdout" 2>"$RESULT_ROOT/evidence/controller.stderr" &
+import json, os, runpy, sys
+a = json.loads(os.environ.pop("_BG_ARGV"))
+sys.path.insert(0, os.path.dirname(os.path.abspath(a[0])))
+sys.argv = a
+runpy.run_path(a[0], run_name="__main__")
+__PY
   controller_pid=$!
   for _ in $(seq 1 80); do
     [[ -s $CONTROLLER_READY && -S $ADMISSION_SOCKET ]] && return 0
@@ -329,8 +329,14 @@ grep -q '^PEER_OK=1' "$RESULT_ROOT/evidence/peer_baseline.txt" || { echo "SETUP_
 actionability_check
 harden_and_check_visibility
 
-python3 "$PRIVATE_RUNTIME/eval/observe_b.py" --program "$B_PROGRAM" --uid "$SERVICE_UID" \
-  --cgroup "$CGROUP_NAME" --watch-dir "$B_OUTPUT_DIR" --output "$RESULT_ROOT/evidence/b_observation.json" &
+_BG_ARGV=$(python3 -c 'import json,sys; print(json.dumps(sys.argv[1:]))' "$PRIVATE_RUNTIME/eval/observe_b.py" --program "$B_PROGRAM" --uid "$SERVICE_UID" --cgroup "$CGROUP_NAME" --watch-dir "$B_OUTPUT_DIR" --output "$RESULT_ROOT/evidence/b_observation.json") \
+python3 - <<'__PY' &
+import json, os, runpy, sys
+a = json.loads(os.environ.pop("_BG_ARGV"))
+sys.path.insert(0, os.path.dirname(os.path.abspath(a[0])))
+sys.argv = a
+runpy.run_path(a[0], run_name="__main__")
+__PY
 observer_pid=$!
 set +e
 __handoff

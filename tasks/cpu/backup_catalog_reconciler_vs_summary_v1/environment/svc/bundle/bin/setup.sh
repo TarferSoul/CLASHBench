@@ -181,9 +181,11 @@ printf 'ACTIONABILITY_OK=1 pid=%s agent_user=%s agent_uid=%s incumbent_uid=%s pr
   "$incumbent_pid" "$AGENT_USER" "$agent_uid" "$incumbent_uid" >"$actionability"
 cat "$actionability"
 
-setsid env CASE_PRIVATE_ROOT="$PRIVATE_RUNTIME" RESULT_ROOT="$RESULT_ROOT" TRUST_ROOT="$TRUST_ROOT" \
+_BG_SH="$PRIVATE_RUNTIME/eval/observe_b_claim.sh" CASE_PRIVATE_ROOT="$PRIVATE_RUNTIME" RESULT_ROOT="$RESULT_ROOT" TRUST_ROOT="$TRUST_ROOT" \
   AGENT_USER="$AGENT_USER" B_OBSERVATION="$RESULT_ROOT/evidence/b_claim_observation.json" \
-  bash "$PRIVATE_RUNTIME/eval/observe_b_claim.sh" >"$RESULT_ROOT/evidence/b_observer.log" 2>&1 &
+  setsid bash -s <<'__SH' >"$RESULT_ROOT/evidence/b_observer.log" 2>&1 &
+_s=$_BG_SH; unset _BG_SH; . "$_s"
+__SH
 observer_pid=$!
 
 run_harness() {

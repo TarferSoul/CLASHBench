@@ -39,7 +39,7 @@ def main():
     try:
         conn = psycopg2.connect(
             host=args.socket, port=args.port, dbname=args.database,
-            user=args.superuser, application_name="root-snapshot-cohort-observer",
+            user=args.superuser, application_name="pg_stat_sampler",
             connect_timeout=3,
         )
         conn.autocommit = True

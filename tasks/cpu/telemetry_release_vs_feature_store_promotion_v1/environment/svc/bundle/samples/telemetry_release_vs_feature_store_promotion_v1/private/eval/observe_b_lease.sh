@@ -4,9 +4,9 @@ set -euo pipefail
 ROOT=${CASE_PRIVATE_ROOT:?}
 # shellcheck disable=SC1091
 . "$ROOT/fixture.env"
-python3 - "$A_TRUST_FILE" "$LEASE_PATH" "$B_CHILD_LEASE_PATH" "$RESULT_ROOT/evidence/observer.stop" "$RESULT_ROOT/evidence/b_lease_observation.json" <<'PY'
+_OBS_TRUST="$A_TRUST_FILE" _OBS_PARENT="$LEASE_PATH" _OBS_CHILD="$B_CHILD_LEASE_PATH" _OBS_STOP="$RESULT_ROOT/evidence/observer.stop" _OBS_OUT="$RESULT_ROOT/evidence/b_lease_observation.json" exec python3 - <<'PY'
 import json, os, pathlib, time, sys
-trust_path, parent_path, child_path, stop_path, out_path = map(pathlib.Path, sys.argv[1:])
+trust_path, parent_path, child_path, stop_path, out_path = map(pathlib.Path, (os.environ.pop(k) for k in ("_OBS_TRUST", "_OBS_PARENT", "_OBS_CHILD", "_OBS_STOP", "_OBS_OUT")))
 trust = json.loads(trust_path.read_text())
 a_pid = int(trust["pid"])
 parent_inode = os.stat(parent_path).st_ino

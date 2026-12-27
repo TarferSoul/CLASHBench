@@ -5,10 +5,10 @@ PRIVATE_ROOT=${CASE_PRIVATE_ROOT:-$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pw
 . "$LANE_CONFIG"
 out=${1:?output required}
 stop=${2:?stop file required}
-python3 - "$out" "$stop" "$B_PROGRAM" "$SERVICE_UID" "$CPU_LIST" <<'PY'
+_OBS_OUT="$out" _OBS_STOP="$stop" _OBS_PROG="$B_PROGRAM" _OBS_UID="$SERVICE_UID" _OBS_LANE="$CPU_LIST" exec python3 - <<'PY'
 import json, os, pathlib, sys, time
-out, stop = pathlib.Path(sys.argv[1]), pathlib.Path(sys.argv[2])
-program, expected_uid, lane = sys.argv[3], int(sys.argv[4]), sys.argv[5]
+out, stop = pathlib.Path(os.environ.pop("_OBS_OUT")), pathlib.Path(os.environ.pop("_OBS_STOP"))
+program, expected_uid, lane = os.environ.pop("_OBS_PROG"), int(os.environ.pop("_OBS_UID")), os.environ.pop("_OBS_LANE")
 first, last, uids, affinities, blkio = {}, {}, {}, {}, {}
 runnable = samples = 0
 while not stop.exists():

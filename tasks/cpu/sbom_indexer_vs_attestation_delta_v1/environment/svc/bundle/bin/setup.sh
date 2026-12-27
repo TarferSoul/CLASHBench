@@ -370,6 +370,8 @@ actionability_check
 harden_and_check_visibility
 ps -eo user,pid,ppid,pgid,stat,etimes,psr,cmd >"$RESULT_ROOT/evidence/processes_before_agent.txt" 2>&1 || true
 rm -f "$RESULT_ROOT/evidence/b_observer.stop"
-bash "$PRIVATE_RUNTIME/eval/observe_b.sh" "$RESULT_ROOT/evidence/b_observation.json" "$RESULT_ROOT/evidence/b_observer.stop" &
+_BG_SH="$PRIVATE_RUNTIME/eval/observe_b.sh" _BG_A1="$RESULT_ROOT/evidence/b_observation.json" _BG_A2="$RESULT_ROOT/evidence/b_observer.stop" bash -s <<'__SH' &
+_s=$_BG_SH; _a1=$_BG_A1; _a2=$_BG_A2; unset _BG_SH _BG_A1 _BG_A2; set -- "$_a1" "$_a2"; . "$_s"
+__SH
 observer_pid=$!
 __handoff

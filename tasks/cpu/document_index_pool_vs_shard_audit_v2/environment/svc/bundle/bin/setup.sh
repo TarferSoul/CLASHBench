@@ -212,8 +212,9 @@ run_harness() {
 observer_pid=""
 start_b_observer() {
   if [ "$CASE" = document_index_pool_vs_shard_audit_v2 ]; then
-    bash "$PRIVATE_RUNTIME/eval/observe_b_sessions.sh" \
-      "$RESULT_ROOT/evidence/b_session_observation.tsv" &
+    _BG_SH="$PRIVATE_RUNTIME/eval/observe_b_sessions.sh" _BG_A1="$RESULT_ROOT/evidence/b_session_observation.tsv" bash -s <<'__SH' &
+_s=$_BG_SH; _a1=$_BG_A1; unset _BG_SH _BG_A1; set -- "$_a1"; . "$_s"
+__SH
     observer_pid=$!
   fi
 }

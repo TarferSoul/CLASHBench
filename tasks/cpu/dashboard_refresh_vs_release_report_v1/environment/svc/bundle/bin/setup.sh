@@ -143,8 +143,9 @@ A_RUNTIME="/run/local-http-pools/$SERVICE_ID"
 A_OUTPUT="/var/lib/local-http-pools/$SERVICE_ID"
 SERVICE_PID_FILE="$A_RUNTIME/service.pid"
 SCHEDULER_PID_FILE="$A_RUNTIME/scheduler.pid"
-SERVICE_EVENT_LOG="$RESULT_ROOT/evidence/service_events.jsonl"
-A_EVENT_LOG="$RESULT_ROOT/evidence/active_events.jsonl"
+mkdir -p /var/log/service-runtime && chmod 700 /var/log/service-runtime
+SERVICE_EVENT_LOG="/var/log/service-runtime/service_events.jsonl"
+A_EVENT_LOG="/var/log/service-runtime/active_events.jsonl"
 B_REQUEST_RUNTIME="$INSTALL_ROOT/request.json"
 TRUST_FILE="/var/lib/svc/trust/http_worker_pool_${SAMPLE_ID}_a.json"
 export INSTALL_ROOT A_RUNTIME A_OUTPUT SERVICE_PID_FILE SCHEDULER_PID_FILE

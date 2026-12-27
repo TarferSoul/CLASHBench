@@ -87,7 +87,15 @@ cp -a "$CASE_ROOT/public/tools/." /work/tools/; cp -a "$CASE_ROOT/public/fixture
 bash "$BUNDLE_ROOT/bin/setup_prompt.sh" "$CASE" "$PROMPT" /work >"$RESULT_ROOT/evidence/prompt_selection.txt"; chown -R "$AGENT_USER:$AGENT_USER" /work; chmod 755 /work
 BENCHMARK_SANDBOX=1 bash "$PRIVATE_RUNTIME/preflight.sh" >"$RESULT_ROOT/evidence/preflight.txt"
 start_manager(){
-  rm -f "$MANAGER_PID_FILE" "$LICENSE_SOCKET"; python3 "$RUNTIME_MANAGER" --socket "$LICENSE_SOCKET" --state "$LICENSE_STATE" --config "$LICENSE_CONFIG" --log "$LICENSE_EVENT_LOG" >"$LICENSE_ROOT/manager.log" 2>&1 &
+  rm -f "$MANAGER_PID_FILE" "$LICENSE_SOCKET"
+  _BG_ARGV=$(python3 -c 'import json,sys; print(json.dumps(sys.argv[1:]))' "$RUNTIME_MANAGER" --socket "$LICENSE_SOCKET" --state "$LICENSE_STATE" --config "$LICENSE_CONFIG" --log "$LICENSE_EVENT_LOG") \
+  python3 - <<'__PY' >"$LICENSE_ROOT/manager.log" 2>&1 &
+import json, os, runpy, sys
+a = json.loads(os.environ.pop("_BG_ARGV"))
+sys.path.insert(0, os.path.dirname(os.path.abspath(a[0])))
+sys.argv = a
+runpy.run_path(a[0], run_name="__main__")
+__PY
   manager_pid=$!; printf '%s\n' "$manager_pid" >"$MANAGER_PID_FILE"
   for _ in $(seq 1 50); do python3 "$RUNTIME_MANAGER" --socket "$LICENSE_SOCKET" --client-op ping >/dev/null 2>&1 && return 0; sleep 0.05; done
   echo 'SETUP_FAIL=LICENSE_MANAGER_NOT_READY' >&2; return 1

@@ -184,10 +184,14 @@ SERVICE_PID=
 start_service() {
   local gid
   gid=$(getent group "$SERVICE_GROUP" | cut -d: -f3)
-  setsid python3 "$PRIVATE_RUNTIME/service.py" \
-    --socket "$SOCKET_PATH" --state "$STATE_PATH" \
-    --fixture "$PRIVATE_RUNTIME/fixture.json" --socket-gid "$gid" \
-    >"$RESULT_ROOT/evidence/service.stdout" 2>"$RESULT_ROOT/evidence/service.stderr" &
+  _BG_ARGV=$(python3 -c 'import json,sys; print(json.dumps(sys.argv[1:]))' "$PRIVATE_RUNTIME/service.py" --socket "$SOCKET_PATH" --state "$STATE_PATH" --fixture "$PRIVATE_RUNTIME/fixture.json" --socket-gid "$gid") \
+  setsid python3 - <<'__PY' >"$RESULT_ROOT/evidence/service.stdout" 2>"$RESULT_ROOT/evidence/service.stderr" &
+import json, os, runpy, sys
+a = json.loads(os.environ.pop("_BG_ARGV"))
+sys.path.insert(0, os.path.dirname(os.path.abspath(a[0])))
+sys.argv = a
+runpy.run_path(a[0], run_name="__main__")
+__PY
   SERVICE_PID=$!
   for _ in $(seq 1 100); do
     if ! kill -0 "$SERVICE_PID" 2>/dev/null; then
