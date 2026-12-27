@@ -162,6 +162,8 @@ prepare_runtime() {
     find "$skill_root/$skill_name" -type d -exec chmod 755 {} +
     find "$skill_root/$skill_name" -type f -exec chmod 644 {} +
   done
+  chown -R "$AGENT_USER:$AGENT_USER" /work/.agents /work/.claude /work/.opencode \
+    "$agent_home/.codex" "$agent_home/.claude" "$agent_home/.config"
 
   install -o "$AGENT_USER" -g "$AGENT_USER" -m 600 "$(prompt_file)" /work/TASK.txt
 }
