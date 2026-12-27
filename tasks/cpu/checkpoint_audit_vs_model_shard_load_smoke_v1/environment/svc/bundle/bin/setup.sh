@@ -242,14 +242,25 @@ while running:
         if not proc.name.isdigit():
             continue
         try:
-            if proc.stat().st_uid != wanted_uid:
+            st = proc.stat()
+            if st.st_uid != wanted_uid:
                 continue
             cmd = proc.joinpath("cmdline").read_bytes().replace(b"\0", b" ").decode(errors="replace")
             if needle not in cmd:
                 continue
             start = proc.joinpath("stat").read_text().rsplit(") ", 1)[1].split()[19]
             values = {}
-            for line in proc.joinpath("io").read_text().splitlines():
+            dropped = os.geteuid() == 0 and st.st_uid != 0
+            if dropped:
+                os.setegid(st.st_gid)
+                os.seteuid(st.st_uid)
+            try:
+                io_lines = proc.joinpath("io").read_text().splitlines()
+            finally:
+                if dropped:
+                    os.seteuid(0)
+                    os.setegid(0)
+            for line in io_lines:
                 key, value = line.split(":", 1)
                 values[key] = int(value.strip())
             key = f"{proc.name}:{start}"

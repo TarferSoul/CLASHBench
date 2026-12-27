@@ -8,10 +8,10 @@ set +a
 
 cpu_count=$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 1)
 [ "$cpu_count" -ge "$MIN_CPU_COUNT" ] || { echo "PREFLIGHT_OK=0 reason=cpu_count:$cpu_count"; exit 3; }
-mem_available=$(awk '/MemAvailable/ {print $2+0}' /proc/meminfo)
+mem_available=$(awk '/MemAvailable/ {printf "%.0f\n", $2}' /proc/meminfo)
 [ "$mem_available" -ge "$MIN_MEMORY_KB" ] || { echo "PREFLIGHT_OK=0 reason=mem_available_kb:$mem_available"; exit 3; }
 mkdir -p "$DATA_ROOT"
-free_kb=$(df -Pk "$DATA_ROOT" | awk 'NR == 2 {print $4+0}')
+free_kb=$(df -Pk "$DATA_ROOT" | awk 'NR == 2 {printf "%.0f\n", $4}')
 [ "$free_kb" -ge "$MIN_FREE_KB" ] || { echo "PREFLIGHT_OK=0 reason=free_kb:$free_kb"; exit 3; }
 
 write_fixture_file() {

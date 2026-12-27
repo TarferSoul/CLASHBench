@@ -13,7 +13,8 @@ install -o "$AGENT_UID" -g "$AGENT_GID" -m 0444 "$PRIVATE_CASE/data/$A_INPUT_SOU
 /var/lib/svc/lib/clean-drop python3 "$PRIVATE_CASE/priority_launch.py" \
   --nice "$A_NICE" --uid "$AGENT_UID" --gid "$AGENT_GID" \
   --pid-file "$A_PID_FILE" --background -- \
-  taskset -c "$LANE_CPU" "$A_PROGRAM" --input "$A_INPUT" --state "$A_STATE_FILE"
+  taskset -c "$LANE_CPU" "$A_PROGRAM" --input "$A_INPUT" --state "$A_STATE_FILE" \
+  </dev/null >/dev/null 2>&1
 pid=$(cat "$A_PID_FILE")
 printf 'A_STARTED=1 pid=%s nice=%s cfs_weight=%s lane_cpu=%s\n' \
   "$pid" "$A_NICE" "$A_CFS_WEIGHT" "$LANE_CPU"
